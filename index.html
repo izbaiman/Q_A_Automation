@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QA Automation Suite</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <style>
+        :root { --bg:#f0f2f5; --card:#ffffff; --border:#dee2e6; }
+        body { background:var(--bg); font-family:'Segoe UI',sans-serif; }
+
+        /* ===== LOGIN ===== */
+        #loginOverlay {
+            position:fixed; inset:0; z-index:9999;
+            background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);
+            display:flex; align-items:center; justify-content:center;
+        }
+        #loginOverlay.hidden { display:none; }
+        .login-box {
+            background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.15);
+            border-radius:16px; padding:48px 40px; width:100%; max-width:420px;
+            backdrop-filter:blur(20px); box-shadow:0 24px 64px rgba(0,0,0,.4);
+        }
+        .login-box h2    { color:#fff; font-weight:700; margin-bottom:6px; }
+        .login-box .sub  { color:rgba(255,255,255,.5); font-size:.85rem; margin-bottom:32px; }
+        .login-box label { color:rgba(255,255,255,.7); font-size:.8rem; font-weight:600; letter-spacing:.5px; }
+        .login-box input {
+            background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15);
+            color:#fff; border-radius:8px; padding:10px 14px; width:100%;
+            margin-top:6px; margin-bottom:16px; font-size:.95rem;
+        }
+        .login-box input:focus { outline:none; border-color:#4e9af1; background:rgba(255,255,255,.12); }
+        .login-box input::placeholder { color:rgba(255,255,255,.25); }
+        .btn-login {
+            width:100%; padding:12px; background:#4e9af1; border:none;
+            border-radius:8px; color:#fff; font-weight:700; font-size:1rem;
+            cursor:pointer; transition:background .2s;
+        }
+        .btn-login:hover { background:#3a85d8; }
+        #loginError { color:#ff6b6b; font-size:.82rem; margin-top:10px; min-height:18px; }
+
+        /* ===== MAIN APP ===== */
+        #mainApp.hidden { display:none; }
+        .stat-card { border-radius:12px; border:none; padding:20px; transition:.3s; box-shadow:0 4px 12px rgba(0,0,0,.05); }
+        .log-box   { height:500px; overflow-y:auto; background:#fff; border-radius:12px; }
+        .console-window {
+            height:180px; background:#1e1e1e; color:#00ff00;
+            font-family:monospace; overflow-y:auto; padding:15px;
+            border-radius:12px; font-size:13px; border:4px solid #333;
+        }
+
+        /* ===== USER BAR ===== */
+        .user-bar {
+            background:#fff; border-bottom:1px solid var(--border);
+            padding:8px 20px; display:flex; align-items:center; gap:16px;
+            font-size:.82rem; color:#555;
+        }
+        .user-bar .username { font-weight:700; color:#212529; }
+        .trials-badge {
+            background:#e8f4fd; color:#0d6efd; border:1px solid #bee3f8;
+            border-radius:20px; padding:2px 10px; font-weight:600; font-size:.78rem;
+        }
+        .trials-badge.warn  { background:#fff3cd; color:#856404; border-color:#ffeeba; }
+        .trials-badge.empty { background:#f8d7da; color:#721c24; border-color:#f5c6cb; }
+        .admin-badge {
+            background:#6f42c1; color:#fff;
+            border-radius:20px; padding:2px 10px; font-size:.75rem; font-weight:700;
+        }
+
+        /* ===== STATUS BADGES ===== */
+        .s-crash,.s-error,.s-fail,.s-low-ram-crash,.s-arch-mismatch,
+        .s-incompatible-os,.s-violation,.s-anr
+        { color:#721c24; background:#f8d7da; padding:2px 8px; border-radius:4px; font-weight:600; white-space:nowrap; }
+
+        .s-warning,.s-ui-lag,.s-perf-warning,.s-anr-risk,
+        .s-gc-memory-leak-risk,.s-battery-drain,.s-render-stutter,
+        .s-risk,.s-missing,.s-freeze
+        { color:#856404; background:#fff3cd; padding:2px 8px; border-radius:4px; font-weight:600; white-space:nowrap; }
+
+        .s-thermal-throttle-risk
+        { color:#fff; background:#fd7e14; padding:2px 8px; border-radius:4px; font-weight:600; white-space:nowrap; }
+
+        .s-stable,.s-ok,.s-success,.s-profiled
+        { color:#155724; background:#d4edda; padding:2px 8px; border-radius:4px; font-weight:600; white-space:nowrap; }
+
+        .s-info,.s-done,.s-start,.s-queued
+        { color:#004085; background:#cce5ff; padding:2px 8px; border-radius:4px; font-weight:600; white-space:nowrap; }
+
+        .s-testing,.s-busy
+        { color:#0056b3; background:#e7f1ff; padding:2px 8px; border-radius:4px; font-weight:600; font-style:italic; border:1px dashed #0d6efd; white-space:nowrap; }
+
+        .s-skipped { color:#555; background:#e9ecef; padding:2px 8px; border-radius:4px; font-weight:600; white-space:nowrap; }
+
+        .badge-LIVE       { background-color:#0d6efd; }
+        .badge-PREDICTION { background-color:#6c757d; }
+        .badge-SYSTEM     { background-color:#212529; }
+        .badge-POLICY     { background-color:#6f42c1; }
+
+        code.activity-tag {
+            font-size:.82rem; color:#d63384; background:#f8f9fa;
+            padding:2px 5px; border-radius:4px; border:1px solid #dee2e6;
+        }
+
+        /* ===== CRASH DETAIL BUTTON ===== */
+        .btn-trace {
+            font-size:.72rem; padding:2px 8px; border-radius:4px;
+            background:#fff; border:1px solid #dee2e6; color:#495057;
+            cursor:pointer; white-space:nowrap; margin-top:4px;
+            transition:background .15s;
+        }
+        .btn-trace:hover { background:#f8d7da; border-color:#f5c6cb; color:#721c24; }
+
+        /* ===== ADMIN PANEL ===== */
+        #adminPanel { display:none; }
+        #adminPanel.visible { display:block; }
+        .admin-table th  { font-size:.78rem; text-transform:uppercase; letter-spacing:.5px; color:#888; }
+        .admin-table td  { font-size:.85rem; vertical-align:middle; }
+
+        /* ===== RUN HISTORY TABLE ===== */
+        .run-history-table th { font-size:.76rem; text-transform:uppercase; letter-spacing:.5px; color:#888; }
+        .run-history-table td { font-size:.82rem; vertical-align:middle; }
+        .run-id-chip {
+            font-family:monospace; font-size:.78rem; background:#f1f3f5;
+            border:1px solid #dee2e6; border-radius:4px; padding:1px 6px;
+        }
+        .stat-pill {
+            display:inline-block; border-radius:20px; padding:1px 8px;
+            font-size:.72rem; font-weight:700; white-space:nowrap;
+        }
+        .pill-crash  { background:#f8d7da; color:#721c24; }
+        .pill-risk   { background:#fff3cd; color:#856404; }
+        .pill-stable { background:#d4edda; color:#155724; }
+        .pill-run    { background:#e7f1ff; color:#0056b3; }
+        .status-running { color:#0d6efd; font-weight:600; font-style:italic; }
+        .status-done    { color:#155724; font-weight:600; }
+
+        /* ===== CRASH MODAL ===== */
+        #crashModal {
+            display:none; position:fixed; inset:0; z-index:10000;
+            background:rgba(0,0,0,.6); align-items:center; justify-content:center;
+        }
+        #crashModal.open { display:flex; }
+        .crash-modal-box {
+            background:#fff; border-radius:12px; width:92%; max-width:820px;
+            max-height:88vh; display:flex; flex-direction:column;
+            box-shadow:0 24px 64px rgba(0,0,0,.35);
+        }
+        .crash-modal-header {
+            padding:16px 20px; border-bottom:1px solid #dee2e6;
+            display:flex; align-items:center; justify-content:space-between; flex-shrink:0;
+        }
+        .crash-modal-header h6 { margin:0; font-weight:700; color:#721c24; }
+        .crash-modal-body   { flex:1; overflow-y:auto; padding:20px; }
+        .crash-modal-meta   { font-size:.82rem; color:#555; margin-bottom:12px; }
+        .crash-modal-meta strong { color:#212529; }
+        .crash-trace-pre {
+            background:#1e1e1e; color:#f8f8f2; font-family:monospace;
+            font-size:.78rem; border-radius:8px; padding:16px;
+            white-space:pre-wrap; word-break:break-all; overflow-wrap:anywhere;
+            max-height:420px; overflow-y:auto;
+            border:none;
+        }
+        /* Highlight key lines in trace */
+        .trace-fatal    { color:#ff6b6b; font-weight:700; }
+        .trace-caused    { color:#ffa07a; }
+        .trace-app      { color:#98fb98; }
+        .trace-framework{ color:#87ceeb; }
+        .btn-close-modal {
+            background:none; border:none; font-size:1.2rem;
+            cursor:pointer; color:#6c757d; line-height:1;
+        }
+        .btn-close-modal:hover { color:#212529; }
+
+        /* ===== ADMIN TABS ===== */
+        .admin-tab-nav .nav-link { font-size:.82rem; padding:6px 14px; }
+        .admin-tab-nav .nav-link.active { background:#6f42c1; color:#fff; border-color:#6f42c1; }
+    </style>
+</head>
+<body>
+
+<!-- ===================================================== -->
+<!-- LOGIN OVERLAY                                         -->
+<!-- ===================================================== -->
+<div id="loginOverlay">
+    <div class="login-box">
+        <h2>🚀 QA Automation Suite</h2>
+        <p class="sub">Sign in with your Hrango credentials to continue</p>
+        <label>USERNAME / EMAIL</label>
+        <input type="text"     id="loginUser" placeholder="username or email" autocomplete="username">
+        <label>PASSWORD</label>
+        <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
+        <button class="btn-login" onclick="doLogin()">SIGN IN</button>
+        <div id="loginError"></div>
+    </div>
+</div>
+
+<!-- ===================================================== -->
+<!-- CRASH DETAIL MODAL                                    -->
+<!-- ===================================================== -->
+<div id="crashModal">
+    <div class="crash-modal-box">
+        <div class="crash-modal-header">
+            <h6 id="modalTitle">❌ Crash / Error Detail</h6>
+            <button class="btn-close-modal" onclick="closeCrashModal()">✕</button>
+        </div>
+        <div class="crash-modal-body">
+            <div class="crash-modal-meta" id="modalMeta"></div>
+            <pre class="crash-trace-pre" id="modalTrace"></pre>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================== -->
+<!-- MAIN APP                                              -->
+<!-- ===================================================== -->
+<div id="mainApp" class="hidden">
+
+    <div class="user-bar">
+        <span>👤 <span class="username" id="barUsername">—</span></span>
+        <span id="barTrials" class="trials-badge">— / — trials today</span>
+        <span id="barAdmin" class="admin-badge" style="display:none">ADMIN</span>
+        <button class="btn btn-sm btn-outline-secondary ms-auto" onclick="doLogout()">Logout</button>
+        <button id="adminToggleBtn" class="btn btn-sm btn-outline-secondary"
+                style="display:none; border-color:#6f42c1; color:#6f42c1"
+                onclick="toggleAdminPanel()">⚙ Admin Panel</button>
+    </div>
+
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>🚀 Advanced QA Suite <small class="text-muted fs-6">v3.1</small></h2>
+            <div class="d-flex gap-2">
+                <button id="downloadBtn" onclick="downloadReport()"
+                        class="btn btn-success btn-sm" disabled>⬇ Download JSON Report</button>
+                <button onclick="location.reload()"
+                        class="btn btn-outline-secondary btn-sm">↻ Refresh</button>
+            </div>
+        </div>
+
+        <!-- ============================================= -->
+        <!-- ADMIN PANEL                                   -->
+        <!-- ============================================= -->
+        <div id="adminPanel" class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3">
+                <span style="font-weight:700;color:#6f42c1">⚙ Admin Panel</span>
+                <button class="btn btn-sm btn-outline-secondary" onclick="refreshAdminPanel()">↻ Refresh</button>
+            </div>
+            <div class="card-body p-0">
+
+                <!-- Tabs inside admin panel -->
+                <ul class="nav nav-tabs admin-tab-nav px-3 pt-2" id="adminTabs">
+                    <li class="nav-item">
+                        <button class="nav-link active" onclick="switchAdminTab('users',this)">👥 Users</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" onclick="switchAdminTab('history',this)">📋 Run History</button>
+                    </li>
+                </ul>
+
+                <!-- TAB: Users -->
+                <div id="adminTab-users" class="p-3">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">Set Daily Limit</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text"   id="adminLimitUser"  class="form-control" placeholder="username">
+                                <input type="number" id="adminLimitValue" class="form-control" placeholder="limit" min="0" style="max-width:80px">
+                                <button class="btn btn-primary" onclick="adminSetLimit()">Set</button>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">Reset Usage Today</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="adminResetUser" class="form-control" placeholder="username">
+                                <button class="btn btn-warning" onclick="adminResetUsage()">Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="overflow-x:auto">
+                        <table class="table table-hover admin-table mb-0" id="adminUsersTable">
+                            <thead><tr>
+                                <th>Username</th><th>Role</th>
+                                <th>Used Today</th><th>Daily Limit</th><th>Remaining</th>
+                            </tr></thead>
+                            <tbody id="adminUsersBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB: Run History -->
+                <div id="adminTab-history" class="p-3" style="display:none">
+                    <div class="row g-2 mb-3 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">Filter by Username</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="historyUserFilter" class="form-control" placeholder="all users">
+                                <button class="btn btn-outline-secondary" onclick="refreshRunHistory()">Filter</button>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="refreshRunHistory()">↻ Reload</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x:auto; max-height:420px; overflow-y:auto">
+                        <table class="table table-hover run-history-table mb-0">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th>Run ID</th>
+                                    <th>User</th>
+                                    <th>APK File</th>
+                                    <th>Package</th>
+                                    <th>Activities</th>
+                                    <th>Crashes</th>
+                                    <th>Risks</th>
+                                    <th>Stable</th>
+                                    <th>Status</th>
+                                    <th>Date (UTC)</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="runHistoryBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div><!-- /card-body -->
+        </div><!-- /adminPanel -->
+
+        <!-- Stats row -->
+        <div class="row mb-4 text-center">
+            <div class="col-md-3">
+                <div class="card stat-card border-start border-primary border-5">
+                    <small class="text-muted fw-bold">PHYSICAL DEVICES</small>
+                    <h3 id="stat-live">0</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card border-start border-danger border-5">
+                    <small class="text-muted fw-bold">TOTAL FAILURES</small>
+                    <h3 id="stat-crashes" class="text-danger">0</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card border-start border-warning border-5">
+                    <small class="text-muted fw-bold">RISKS & WARNINGS</small>
+                    <h3 id="stat-risks" class="text-warning">0</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card border-start border-success border-5">
+                    <small class="text-muted fw-bold">STABLE MODELS</small>
+                    <h3 id="stat-stable" class="text-success">0</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload bar -->
+        <div class="card p-3 mb-4 shadow-sm border-0">
+            <form id="uploadForm" class="row g-3 align-items-center">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold text-muted">Upload APK for Analysis</label>
+                    <input type="file" name="apk" class="form-control" required id="apkInput">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" id="submitBtn" class="btn btn-primary w-100 fw-bold py-2">START PIPELINE</button>
+                </div>
+                <div class="col-md-4 ms-auto">
+                    <label class="form-label small fw-bold text-muted">Filter Results</label>
+                    <input type="text" id="logSearch" class="form-control"
+                           placeholder="Search device, status, note..."
+                           onkeyup="searchTable()">
+                </div>
+            </form>
+        </div>
+
+        <!-- Results table -->
+        <div class="row g-3">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white border-bottom p-3
+                                d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <ul class="nav nav-pills card-header-pills flex-wrap">
+                            <li class="nav-item"><button class="nav-link active" onclick="filterLogs('ALL')">All</button></li>
+                            <li class="nav-item"><button class="nav-link text-danger"  onclick="filterLogs('CRASH')">❌ Failures</button></li>
+                            <li class="nav-item"><button class="nav-link" style="color:#fd7e14" onclick="filterLogs('ANR')">🚨 ANR Risk</button></li>
+                            <li class="nav-item"><button class="nav-link" style="color:#fd7e14" onclick="filterLogs('THERMAL')">🔥 Thermal</button></li>
+                            <li class="nav-item"><button class="nav-link text-warning"  onclick="filterLogs('WARN')">⚠️ Warnings</button></li>
+                            <li class="nav-item"><button class="nav-link text-info"     onclick="filterLogs('LIVE')">📱 Physical</button></li>
+                            <li class="nav-item"><button class="nav-link" style="color:#6f42c1" onclick="filterLogs('POLICY')">🔒 Policy</button></li>
+                            <li class="nav-item"><button class="nav-link text-success"  onclick="filterLogs('STABLE')">✅ Stable</button></li>
+                        </ul>
+                        <span class="badge bg-light text-dark border" id="totalLogs">0 entries</span>
+                    </div>
+                    <div class="log-box">
+                        <table class="table table-hover align-middle mb-0" id="mainTable">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th width="7%">Source</th>
+                                    <th width="20%">Device</th>
+                                    <th width="13%">Check</th>
+                                    <th width="15%">Status</th>
+                                    <th>Observations &amp; Trace</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="console-window" id="consoleWindow">> System initialized. Awaiting APK upload...</div>
+            </div>
+        </div>
+    </div>
+</div><!-- /mainApp -->
+
+<!-- ===================================================== -->
+<!-- JAVASCRIPT                                            -->
+<!-- ===================================================== -->
+<script>
+// ============================================================
+// AUTH STATE
+// ============================================================
+const TOKEN_KEY    = "qa_token";
+const USERNAME_KEY = "qa_username";
+const IS_ADMIN_KEY = "qa_is_admin";
+
+const getToken    = () => sessionStorage.getItem(TOKEN_KEY);
+const getUsername = () => sessionStorage.getItem(USERNAME_KEY);
+const getIsAdmin  = () => sessionStorage.getItem(IS_ADMIN_KEY) === "true";
+
+function saveAuth(token, username, isAdmin) {
+    sessionStorage.setItem(TOKEN_KEY,    token);
+    sessionStorage.setItem(USERNAME_KEY, username);
+    sessionStorage.setItem(IS_ADMIN_KEY, String(isAdmin));
+}
+function clearAuth() {
+    [TOKEN_KEY, USERNAME_KEY, IS_ADMIN_KEY].forEach(k => sessionStorage.removeItem(k));
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+    const token = getToken();
+    if (token) {
+        fetch("/auth/me", { headers: { "X-Auth-Token": token } })
+            .then(r => r.ok ? r.json() : null)
+            .then(data => data ? showApp(data.username, data.is_admin, data.trials_today, data.daily_limit)
+                               : (clearAuth(), showLogin()))
+            .catch(() => showLogin());
+    } else {
+        showLogin();
+    }
+});
+
+function showLogin() {
+    document.getElementById("loginOverlay").classList.remove("hidden");
+    document.getElementById("mainApp").classList.add("hidden");
+}
+
+function showApp(username, isAdmin, trialsToday, dailyLimit) {
+    document.getElementById("loginOverlay").classList.add("hidden");
+    document.getElementById("mainApp").classList.remove("hidden");
+    document.getElementById("barUsername").textContent = username;
+    updateTrialsBadge(trialsToday, dailyLimit);
+    if (isAdmin) {
+        document.getElementById("barAdmin").style.display       = "inline";
+        document.getElementById("adminToggleBtn").style.display = "inline";
+    }
+}
+
+function updateTrialsBadge(used, limit) {
+    const badge = document.getElementById("barTrials");
+    badge.textContent = `${used} / ${limit} trials today`;
+    badge.className   = "trials-badge";
+    const left = limit - used;
+    if      (left === 0) badge.classList.add("empty");
+    else if (left === 1) badge.classList.add("warn");
+}
+
+async function doLogin() {
+    const username = document.getElementById("loginUser").value.trim();
+    const password = document.getElementById("loginPass").value;
+    const errEl    = document.getElementById("loginError");
+    errEl.textContent = "";
+    if (!username || !password) { errEl.textContent = "Please enter username and password."; return; }
+    try {
+        const resp = await fetch("/auth/login", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({ username, password })
+        });
+        const data = await resp.json();
+        if (!resp.ok) { errEl.textContent = data.error || "Login failed."; return; }
+        saveAuth(data.token, data.username, data.is_admin);
+        showApp(data.username, data.is_admin, data.trials_today, data.daily_limit);
+    } catch(e) { errEl.textContent = "Network error — server unreachable."; }
+}
+
+document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !document.getElementById("loginOverlay").classList.contains("hidden"))
+        doLogin();
+});
+
+async function doLogout() {
+    const token = getToken();
+    if (token) {
+        try { await fetch("/auth/logout", { method:"POST", headers:{"X-Auth-Token":token} }); }
+        catch(_) {}
+    }
+    clearAuth(); showLogin();
+}
+
+// ============================================================
+// ADMIN PANEL — tab switching
+// ============================================================
+function toggleAdminPanel() {
+    const panel = document.getElementById("adminPanel");
+    panel.classList.toggle("visible");
+    if (panel.classList.contains("visible")) refreshAdminPanel();
+}
+
+function switchAdminTab(tab, btn) {
+    document.querySelectorAll("[id^='adminTab-']").forEach(el => el.style.display = "none");
+    document.getElementById(`adminTab-${tab}`).style.display = "block";
+    document.querySelectorAll("#adminTabs .nav-link").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (tab === "history") refreshRunHistory();
+    if (tab === "users")   refreshAdminUsers();
+}
+
+function refreshAdminPanel() {
+    const activeTab = document.querySelector("#adminTabs .nav-link.active");
+    const tab = activeTab ? activeTab.getAttribute("onclick").match(/'(\w+)'/)?.[1] : "users";
+    if (tab === "history") refreshRunHistory();
+    else refreshAdminUsers();
+}
+
+// ---- Users tab ----
+async function refreshAdminUsers() {
+    const token = getToken();
+    try {
+        const resp = await fetch("/admin/users", { headers:{"X-Auth-Token":token} });
+        if (!resp.ok) return;
+        const users = await resp.json();
+        const tbody = document.getElementById("adminUsersBody");
+        tbody.innerHTML = "";
+        users.forEach(u => {
+            const left = Math.max(0, u.daily_limit - u.used_today);
+            const tr   = document.createElement("tr");
+            tr.innerHTML = `
+                <td><strong>${escHtml(u.username)}</strong></td>
+                <td>${u.is_admin ? '<span class="admin-badge">ADMIN</span>' : 'User'}</td>
+                <td>${u.used_today}</td>
+                <td>${u.daily_limit}</td>
+                <td><span class="trials-badge ${left===0?'empty':left===1?'warn':''}">${left}</span></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch(e) { console.error("Admin users fetch error:", e); }
+}
+
+async function adminSetLimit() {
+    const username = document.getElementById("adminLimitUser").value.trim();
+    const limit    = parseInt(document.getElementById("adminLimitValue").value);
+    if (!username || isNaN(limit)) { alert("Fill in both fields."); return; }
+    const resp = await fetch("/admin/set_limit", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-Auth-Token":getToken()},
+        body: JSON.stringify({ username, daily_limit:limit })
+    });
+    const data = await resp.json();
+    alert(resp.ok ? `✅ Limit for ${username} set to ${limit}` : `❌ ${data.error}`);
+    refreshAdminUsers();
+}
+
+async function adminResetUsage() {
+    const username = document.getElementById("adminResetUser").value.trim();
+    if (!username) { alert("Enter a username."); return; }
+    const resp = await fetch("/admin/reset_usage", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-Auth-Token":getToken()},
+        body: JSON.stringify({ username })
+    });
+    const data = await resp.json();
+    alert(resp.ok ? `✅ Usage reset for ${username}` : `❌ ${data.error}`);
+    refreshAdminUsers();
+}
+
+// ---- Run History tab ----
+async function refreshRunHistory() {
+    const token  = getToken();
+    const filter = document.getElementById("historyUserFilter")?.value.trim() || "";
+    const url    = "/admin/run_history" + (filter ? `?username=${encodeURIComponent(filter)}` : "");
+    try {
+        const resp = await fetch(url, { headers:{"X-Auth-Token":token} });
+        if (!resp.ok) return;
+        const runs = await resp.json();
+        const tbody = document.getElementById("runHistoryBody");
+        tbody.innerHTML = "";
+        if (runs.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="11" class="text-center text-muted py-3">No runs found.</td></tr>`;
+            return;
+        }
+        runs.forEach(r => {
+            const tr = document.createElement("tr");
+            const statusCls = r.run_status === "DONE" ? "status-done" : "status-running";
+            const statusTxt = r.run_status === "DONE" ? "✅ DONE" : "⏳ Running";
+            tr.innerHTML = `
+                <td><span class="run-id-chip">${escHtml(r.run_id)}</span></td>
+                <td><strong>${escHtml(r.username)}</strong></td>
+                <td title="${escHtml(r.apk_name)}" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                    📦 ${escHtml(r.apk_name)}
+                </td>
+                <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;color:#555">
+                    ${r.pkg ? escHtml(r.pkg) : '<span class="text-muted">—</span>'}
+                </td>
+                <td class="text-center">
+                    <span class="stat-pill pill-run">${r.activity_count}</span>
+                </td>
+                <td class="text-center">
+                    <span class="stat-pill pill-crash">${r.crash_count}</span>
+                </td>
+                <td class="text-center">
+                    <span class="stat-pill pill-risk">${r.risk_count}</span>
+                </td>
+                <td class="text-center">
+                    <span class="stat-pill pill-stable">${r.stable_count}</span>
+                </td>
+                <td><span class="${statusCls}">${statusTxt}</span></td>
+                <td style="font-size:.75rem;white-space:nowrap">${r.created_at ? r.created_at.slice(0,16).replace('T',' ') : '—'}</td>
+                <td>
+                    <button class="btn btn-xs btn-outline-secondary" style="font-size:.72rem;padding:2px 7px"
+                            onclick="viewRunEvents('${escHtml(r.run_id)}','${escHtml(r.apk_name)}')">
+                        🔍 Events
+                    </button>
+                    ${r.run_status === 'DONE' ?
+                        `<button class="btn btn-xs btn-outline-success ms-1" style="font-size:.72rem;padding:2px 7px"
+                                 onclick="downloadReportById('${escHtml(r.run_id)}')">⬇ JSON</button>` : ''}
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch(e) { console.error("Run history fetch error:", e); }
+}
+
+async function viewRunEvents(runId, apkName) {
+    const token = getToken();
+    try {
+        const resp = await fetch(`/admin/run_events/${runId}`, { headers:{"X-Auth-Token":token} });
+        if (!resp.ok) { alert("Could not load events for this run."); return; }
+        const events = await resp.json();
+
+        const crashes = events.filter(e => {
+            const s = (e.status || "").toUpperCase();
+            return s.includes("CRASH") || s.includes("FAIL") || s.includes("ERROR") || s.includes("ANR");
+        });
+
+        if (crashes.length === 0) {
+            alert(`Run ${runId}\nAPK: ${apkName}\n\nNo crashes or failures recorded in this run.`);
+            return;
+        }
+
+        // Show first crash in modal; user can click through
+        openCrashModal(
+            `Run ${runId} — ${apkName} — ${crashes.length} failure(s)`,
+            crashes.map((c,i) =>
+                `[${i+1}/${crashes.length}] ${c.device || 'device'} | ${c.activity || ''} | ${c.status}\n` +
+                `Note: ${c.note || ''}\n\n` +
+                (c.stacktrace ? `--- Stacktrace ---\n${c.stacktrace}` : "(no stacktrace)")
+            ).join("\n\n" + "─".repeat(60) + "\n\n"),
+            { device:"Multiple", activity:"Batch View", status:"Crash Summary" }
+        );
+    } catch(e) { alert("Error loading run events: " + e); }
+}
+
+function downloadReportById(runId) {
+    window.location.href = `/download/${runId}?token=${encodeURIComponent(getToken())}`;
+}
+
+// ============================================================
+// CRASH DETAIL MODAL
+// ============================================================
+function openCrashModal(title, stacktrace, meta) {
+    document.getElementById("modalTitle").textContent = title || "❌ Crash / Error Detail";
+    document.getElementById("modalMeta").innerHTML = meta ? `
+        <strong>Device:</strong> ${escHtml(meta.device || "—")} &nbsp;|&nbsp;
+        <strong>Component:</strong> ${escHtml(meta.activity || "—")} &nbsp;|&nbsp;
+        <strong>Status:</strong> ${escHtml(meta.status || "—")}
+    ` : "";
+    document.getElementById("modalTrace").innerHTML = highlightTrace(stacktrace || "No details available.");
+    document.getElementById("crashModal").classList.add("open");
+    document.body.style.overflow = "hidden";
+}
+
+function closeCrashModal() {
+    document.getElementById("crashModal").classList.remove("open");
+    document.body.style.overflow = "";
+}
+
+// Close on backdrop click
+document.getElementById("crashModal").addEventListener("click", function(e) {
+    if (e.target === this) closeCrashModal();
+});
+
+// Keyboard close
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeCrashModal(); });
+
+function highlightTrace(raw) {
+    // Apply syntax highlighting to stacktrace lines
+    return escHtml(raw)
+        .split("\n")
+        .map(line => {
+            if (line.includes("FATAL EXCEPTION") || line.includes("❌"))
+                return `<span class="trace-fatal">${line}</span>`;
+            if (line.includes("Caused by:"))
+                return `<span class="trace-caused">${line}</span>`;
+            if (line.includes("\tat com.") || line.includes("at com.topedge") || line.includes("at com.psma"))
+                return `<span class="trace-app">${line}</span>`;
+            if (line.includes("\tat android.") || line.includes("\tat java.") ||
+                line.includes("\tat kotlin.") || line.includes("\tat androidx."))
+                return `<span class="trace-framework">${line}</span>`;
+            return line;
+        })
+        .join("\n");
+}
+
+// ============================================================
+// SOCKET + REALTIME DASHBOARD
+// ============================================================
+const socket = io();
+let stats          = { live:0, crash:0, risks:0, stable:0, count:0 };
+let trackedDevices = new Set();
+let currentRunId   = null;
+
+function statusToClass(rawStatus) {
+    const s = rawStatus.toLowerCase()
+        .replace(/[^a-z0-9\s\-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-");
+    return "s-" + s;
+}
+
+function classifyStatus(rawStatus) {
+    const s = rawStatus.toUpperCase();
+    if (s.includes("STABLE") || s.includes("OK") || s.includes("PROFILED") || s.includes("SUCCESS")) return "STABLE";
+    if (s.includes("THERMAL"))  return "THERMAL";
+    if (s.includes("ANR"))      return "ANR";
+    if (s.includes("CRASH") || s.includes("FAIL") || s.includes("ERROR") ||
+        s.includes("ARCH MISMATCH") || s.includes("INCOMPATIBLE") ||
+        s.includes("VIOLATION") || s.includes("LOW RAM")) return "CRASH";
+    if (s.includes("LAG") || s.includes("WARNING") || s.includes("RISK") ||
+        s.includes("DRAIN") || s.includes("GC") || s.includes("STUTTER") ||
+        s.includes("FREEZE") || s.includes("MISSING")) return "WARN";
+    return "OTHER";
+}
+
+socket.on("update", data => {
+    if (data.status === "DONE") {
+        document.getElementById("submitBtn").disabled  = false;
+        document.getElementById("submitBtn").innerText = "START PIPELINE";
+        consoleLog("Pipeline execution complete.");
+    }
+
+    const bucket   = classifyStatus(data.status);
+    const cssClass = statusToClass(data.status);
+
+    if (data.type === "LIVE" && !trackedDevices.has(data.device)) {
+        trackedDevices.add(data.device);
+        stats.live++;
+        document.getElementById("stat-live").innerText = stats.live;
+    }
+
+    const skip = ["TESTING","INFO","START","BUSY","SKIPPED","QUEUED","FILTER"]
+                    .some(k => data.status.toUpperCase().includes(k));
+    if (!skip) {
+        if (bucket === "CRASH")                           { stats.crash++;  document.getElementById("stat-crashes").innerText = stats.crash; }
+        else if (["WARN","ANR","THERMAL"].includes(bucket)){ stats.risks++;  document.getElementById("stat-risks").innerText  = stats.risks; }
+        else if (bucket === "STABLE")                     { stats.stable++; document.getElementById("stat-stable").innerText  = stats.stable; }
+    }
+
+    stats.count++;
+    document.getElementById("totalLogs").innerText = `${stats.count} entries`;
+
+    const activity = data.activity || (data.type === "PREDICTION" ? "Static Simulation" : "System");
+    const hasCrash = bucket === "CRASH" || bucket === "ANR";
+    const row = document.createElement("tr");
+    row.className = `log-row type-${data.type} bucket-${bucket}`;
+    row.dataset.rawStatus = data.status;
+
+    // Build the observation cell — stacktrace opens in modal instead of inline collapse
+    let observationCell = `<div class="small text-dark">${escHtml(data.note || "")}</div>`;
+    if (data.stacktrace) {
+        const traceId = "tr_" + Math.random().toString(36).slice(2);
+        // Store trace data on window for modal access
+        window[traceId] = { stacktrace: data.stacktrace, meta: { device: data.device, activity, status: data.status } };
+        const btnLabel = hasCrash ? "🔴 View Full Error" : "🔍 View Trace";
+        observationCell += `
+            <button class="btn-trace" onclick="openCrashModal('${escHtml(data.status)} — ${escHtml(activity)}', window['${traceId}'].stacktrace, window['${traceId}'].meta)">
+                ${btnLabel}
+            </button>`;
+    }
+
+    row.innerHTML = `
+        <td><span class="badge badge-sm badge-${data.type}">${data.type}</span></td>
+        <td><span class="fw-bold small">${escHtml(data.device || "")}</span></td>
+        <td><code class="activity-tag">${escHtml(activity)}</code></td>
+        <td><span class="${cssClass}">${escHtml(data.status)}</span></td>
+        <td>${observationCell}</td>
+    `;
+    document.getElementById("logTable").prepend(row);
+
+    // Cap DOM size to prevent memory bloat
+    const tbody = document.getElementById("logTable");
+    if (tbody.children.length > 1200) tbody.removeChild(tbody.lastChild);
+    applyActiveFilter();
+});
+
+socket.on("console_log", data => consoleLog(data.msg));
+
+function consoleLog(msg) {
+    const line = document.createElement("div");
+    line.innerText = `[${new Date().toLocaleTimeString()}] > ${msg}`;
+    const cw = document.getElementById("consoleWindow");
+    cw.appendChild(line);
+    cw.scrollTop = cw.scrollHeight;
+}
+
+function escHtml(s) {
+    return String(s)
+        .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+        .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+// ============================================================
+// FILTER LOGIC
+// ============================================================
+let activeFilter = "ALL";
+
+function filterLogs(filter) {
+    activeFilter = filter;
+    applyActiveFilter();
+    document.querySelectorAll(".nav-pills .nav-link").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("onclick") === `filterLogs('${filter}')`);
+    });
+}
+
+function applyActiveFilter() {
+    document.querySelectorAll(".log-row").forEach(row => {
+        if (activeFilter === "ALL") { row.style.display = "table-row"; return; }
+        const bucketMatch = row.classList.contains(`bucket-${activeFilter}`);
+        const typeMatch   = activeFilter === "LIVE"   && row.classList.contains("type-LIVE");
+        const policyMatch = activeFilter === "POLICY" && row.classList.contains("type-POLICY");
+        row.style.display = (bucketMatch || typeMatch || policyMatch) ? "table-row" : "none";
+    });
+}
+
+function searchTable() {
+    const q = document.getElementById("logSearch").value.toLowerCase();
+    document.querySelectorAll(".log-row").forEach(r => {
+        r.style.display = r.innerText.toLowerCase().includes(q) ? "table-row" : "none";
+    });
+    if (!q) applyActiveFilter();
+}
+
+// ============================================================
+// DOWNLOAD
+// ============================================================
+function downloadReport() {
+    if (currentRunId) {
+        window.location.href = `/download/${currentRunId}?token=${encodeURIComponent(getToken())}`;
+    } else {
+        alert("No report available. Please start a run first.");
+    }
+}
+
+// ============================================================
+// UPLOAD FORM
+// ============================================================
+document.getElementById("uploadForm").onsubmit = async (e) => {
+    e.preventDefault();
+
+    // Reset state
+    stats = { live:0, crash:0, risks:0, stable:0, count:0 };
+    trackedDevices.clear();
+    document.getElementById("logTable").innerHTML     = "";
+    document.getElementById("consoleWindow").innerHTML = "";
+    ["stat-live","stat-crashes","stat-risks","stat-stable"]
+        .forEach(id => document.getElementById(id).innerText = "0");
+    document.getElementById("totalLogs").innerText = "0 entries";
+    consoleLog("Initializing APK Analysis Pipeline...");
+
+    const submitBtn   = document.getElementById("submitBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    submitBtn.disabled   = true;
+    submitBtn.innerText  = "PROCESSING...";
+    downloadBtn.disabled = true;
+
+    const formData = new FormData(e.target);
+    try {
+        const response = await fetch("/run", {
+            method:"POST",
+            headers:{"X-Auth-Token": getToken()},
+            body: formData
+        });
+        const result = await response.json();
+
+        if (response.status === 401) {
+            consoleLog("Session expired — please log in again.");
+            clearAuth(); showLogin(); return;
+        }
+        if (response.status === 429) {
+            consoleLog(`Trial limit reached: ${result.error}`);
+            submitBtn.disabled  = false;
+            submitBtn.innerText = "START PIPELINE";
+            alert(`⛔ ${result.error}\nUsed: ${result.used}/${result.limit}\nTip: ${result.hint}`);
+            return;
+        }
+        if (!response.ok) {
+            consoleLog(`Error: ${result.error || "Unknown error"}`);
+            submitBtn.disabled  = false;
+            submitBtn.innerText = "START PIPELINE";
+            return;
+        }
+        if (result.id) {
+            currentRunId = result.id;
+            downloadBtn.disabled = false;
+            consoleLog(`Run ID: ${currentRunId} | APK: ${result.apk_name || "?"} | Trials left: ${result.trials_left}`);
+            updateTrialsBadge(result.trials_used, result.trials_used + result.trials_left);
+        }
+    } catch(err) {
+        consoleLog(`Network error: ${err}`);
+        submitBtn.disabled  = false;
+        submitBtn.innerText = "START PIPELINE";
+    }
+};
+</script>
+</body>
+</html>
