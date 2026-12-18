@@ -1,0 +1,8 @@
+# QA SERVER only. Testers need nothing (qa_agent.exe) or just Python 3.8+ (qa_agent.py uses the standard library).
+flask
+flask-socketio
+androguard
+requests
+pandas
+numpy
+pillow

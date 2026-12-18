@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QA Report — {{ r.meta.apk_name or r.run_id }}</title>
+<style>
+    :root { --ink:#101828; --ink-2:#344054; --muted:#667085; --faint:#98a2b3; --line:#e4e7ec; --line-soft:#eef0f3;
+            --bg:#f5f6f8; --accent:#2563eb;
+            --bad:#b42318; --bad-bg:#fef3f2; --warn:#b54708; --warn-bg:#fffaeb;
+            --good:#067647; --good-bg:#ecfdf3; --info:#175cd3; --info-bg:#eff8ff;
+            --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.55 "Inter","Segoe UI",system-ui,sans-serif; }
+    .topbar { background:#0c111d; color:#cfd4dc; height:52px; padding:0 24px; display:flex; align-items:center; gap:10px; }
+    .brand-mark { width:28px; height:28px; border-radius:7px; background:var(--accent); color:#fff; display:inline-flex;
+                  align-items:center; justify-content:center; font-weight:800; font-size:.74rem; letter-spacing:.5px; }
+    .brand-name { color:#fff; font-weight:700; font-size:.94rem; }
+    .topbar .crumb { color:#85888e; font-size:.84rem; }
+    .topbar .spacer { flex:1; }
+    .topbar button { background:transparent; color:#cfd4dc; border:1px solid #333741; border-radius:6px; padding:5px 12px;
+                     font-weight:600; font-size:.8rem; cursor:pointer; }
+    .topbar button:hover { background:#1f242f; color:#fff; }
+    .page { max-width:1120px; margin:0 auto; padding:28px 24px 64px; }
+    .head { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px; }
+    .eyebrow { font-size:.72rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+    h1 { font-size:1.45rem; margin:4px 0 14px; letter-spacing:-.015em; word-break:break-word; }
+    h2 { font-size:1.02rem; margin:36px 0 12px; display:flex; align-items:center; gap:8px; scroll-margin-top:16px; }
+    h2 .count { font-size:.74rem; font-weight:700; color:var(--muted); background:#eaecf0; border-radius:999px; padding:1px 9px; }
+    h3 { font-size:.94rem; margin:0 0 6px; }
+    .muted { color:var(--muted); }
+    .lead { color:var(--muted); font-size:.86rem; margin:-4px 0 14px; max-width:820px; }
+    .meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px 20px; }
+    .meta div { font-size:.76rem; color:var(--muted); }
+    .meta b { display:block; color:var(--ink); font-size:.88rem; font-weight:600; word-break:break-word; }
+    .devmeta { display:flex; flex-wrap:wrap; gap:6px 20px; color:var(--muted); font-size:.84rem; margin-bottom:12px; }
+    .devmeta b { color:var(--ink); }
+    .verdict { margin:16px 0 0; border-radius:12px; padding:18px 22px; border:1px solid; border-left-width:5px; }
+    .verdict .label { font-size:1.25rem; font-weight:800; letter-spacing:.2px; }
+    .verdict .why { color:var(--ink-2); margin-top:2px; }
+    .bad  { color:var(--bad);  background:var(--bad-bg);  border-color:#fecdca; }
+    .warn { color:var(--warn); background:var(--warn-bg); border-color:#fedf89; }
+    .good { color:var(--good); background:var(--good-bg); border-color:#abefc6; }
+    .info { color:var(--info); background:var(--info-bg); border-color:#b2ddff; }
+    .verdict.bad { border-left-color:#f04438; } .verdict.warn { border-left-color:#f79009; }
+    .verdict.good { border-left-color:#17b26a; } .verdict.info { border-left-color:#2e90fa; }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-top:16px; }
+    .tile { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+    .tile .n { font-size:1.5rem; font-weight:700; letter-spacing:-.02em; }
+    .tile .t { font-size:.76rem; font-weight:600; color:var(--muted); }
+    .toc { display:flex; flex-wrap:wrap; gap:6px; margin-top:18px; }
+    .toc a { font-size:.8rem; font-weight:600; color:var(--ink-2); text-decoration:none; background:#fff; border:1px solid var(--line);
+             border-radius:999px; padding:4px 12px; }
+    .toc a:hover { border-color:#d0d5dd; color:var(--ink); }
+    .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:10px; break-inside:avoid; }
+    .issue { display:flex; gap:16px; align-items:flex-start; }
+    .issue .body { flex:1; min-width:0; }
+    .issue img { width:128px; border-radius:8px; border:1px solid var(--line); flex-shrink:0; }
+    .issue.sev-bad  { border-left:4px solid #f04438; }
+    .issue.sev-warn { border-left:4px solid #f79009; }
+    .where { color:var(--muted); font-weight:400; font-size:.84rem; }
+    .pill { display:inline-block; border-radius:999px; padding:1px 9px; font-size:.74rem; font-weight:600; border:1px solid; white-space:nowrap; }
+    .steps-label { margin-top:10px; font-size:.72rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    ol.steps { margin:6px 0 4px; padding-left:22px; color:var(--ink-2); }
+    ol.steps li { margin:1px 0; }
+    details { margin-top:8px; }
+    summary { cursor:pointer; font-weight:600; color:var(--info); font-size:.84rem; }
+    pre { background:#0c111d; color:#e4e7ec; border-radius:8px; padding:12px 14px; font:.74rem/1.5 var(--mono); overflow:auto;
+          max-height:340px; white-space:pre-wrap; word-break:break-word; }
+    table { width:100%; border-collapse:separate; border-spacing:0; background:#fff; border:1px solid var(--line); border-radius:10px;
+            overflow:hidden; font-size:.86rem; }
+    th { text-align:left; font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:#f9fafb; }
+    th, td { padding:10px 14px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
+    tr:last-child td { border-bottom:none; }
+    .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+    .shot { background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px; break-inside:avoid; }
+    .shot img { width:100%; border-radius:6px; display:block; }
+    .shot .cap { font-size:.76rem; margin-top:6px; font-weight:600; word-break:break-word; }
+    .shot .sub { font-size:.7rem; color:var(--muted); word-break:break-word; }
+    .bar { height:8px; border-radius:4px; background:var(--line-soft); overflow:hidden; min-width:120px; margin-top:6px; }
+    .bar i { display:block; height:100%; }
+    .bar .bad-f { background:#f04438; } .bar .warn-f { background:#f79009; } .bar .good-f { background:#17b26a; }
+    .bar .info-f { background:#2e90fa; }
+    .foot { margin-top:40px; color:var(--faint); font-size:.78rem; text-align:center; }
+    @media print { body { background:#fff; } .topbar, .toc { display:none; } .page { padding:0; } pre { max-height:none; }
+                   .head, .card, .tile, table { border-color:#d0d5dd; } }
+</style>
+</head>
+<body>
+<div class="topbar">
+    <span class="brand-mark">QA</span><span class="brand-name">QA Automation Suite</span>
+    <span class="crumb">/ Test report</span>
+    <span class="spacer"></span>
+    <button onclick="window.print()">Print / Save as PDF</button>
+</div>
+<div class="page">
+
+    <div class="head">
+        <div class="eyebrow">Test report</div>
+        <h1>{{ r.meta.apk_name or "APK" }}</h1>
+        <div class="meta">
+            <div>Package<b>{{ r.meta.pkg or "—" }}</b></div>
+            <div>Run<b>{{ r.run_id }}</b></div>
+            <div>Tester<b>{{ r.meta.username or "—" }}</b></div>
+            <div>Started<b>{{ (r.meta.created_at or "")[:16]|replace("T"," ") }} UTC</b></div>
+            <div>Report generated<b>{{ generated }}</b></div>
+        </div>
+        <div class="verdict {{ r.verdict[1] }}">
+            <div class="label">{{ r.verdict[0] }}</div>
+            <div class="why">{{ r.verdict[2] }}{% if not r.done %} <b>The run is still in progress — reload for the final result.</b>{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="tiles">
+        <div class="tile"><div class="n">{{ r.devices|length }}</div><div class="t">Phones tested</div></div>
+        <div class="tile"><div class="n">{{ r.devices|sum(attribute="screens") }}</div><div class="t">Screens explored</div></div>
+        <div class="tile"><div class="n">{{ r.devices|sum(attribute="taps") }}</div><div class="t">Automatic taps</div></div>
+        <div class="tile"><div class="n" style="color:{{ 'var(--bad)' if r.hard else 'var(--good)' }}">{{ r.hard|length }}</div><div class="t">Crashes / freezes</div></div>
+        <div class="tile"><div class="n">{{ r.warnings|length }}</div><div class="t">Warnings</div></div>
+        {% if r.bench.ram %}<div class="tile"><div class="n">{{ "%.0f"|format(r.bench.ram) }} MB</div><div class="t">Peak memory</div></div>{% endif %}
+    </div>
+
+    <nav class="toc">
+        {% if r.hard %}<a href="#problems">Problems ({{ r.hard|length }})</a>{% endif %}
+        {% if r.direct %}<a href="#direct">Direct-launch crashes ({{ r.direct|length }})</a>{% endif %}
+        {% if r.warnings %}<a href="#warnings">Warnings ({{ r.warnings|length }})</a>{% endif %}
+        {% for d in r.devices %}<a href="#device-{{ loop.index }}">{{ d.name }}</a>{% endfor %}
+        {% if r.policy %}<a href="#policy">Policy &amp; security</a>{% endif %}
+        {% if r.compat %}<a href="#forecast">Compatibility forecast</a>{% endif %}
+        {% if r.system %}<a href="#runlog">Run log</a>{% endif %}
+    </nav>
+
+    {% macro issue(e, tag) %}
+    <div class="card issue sev-{{ 'warn' if e.cls == 'warn' else 'bad' }}">
+        {% if e.screenshot %}<a href="/shot/{{ r.run_id }}/{{ e.screenshot }}?token={{ token }}" target="_blank"><img src="/shot/{{ r.run_id }}/{{ e.screenshot }}?token={{ token }}" alt="Screen before the problem"></a>{% endif %}
+        <div class="body">
+            <h3><span class="pill {{ e.cls if e.cls != 'info' else 'bad' }}">{{ e.status }}</span> &nbsp;{{ e.activity }} <span class="where">· {{ e.device }} · {{ tag }}</span></h3>
+            <div>{{ e.note }}</div>
+            {% if e.steps %}
+            <div class="steps-label">Steps to reproduce</div>
+            <ol class="steps">{% for s in e.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+            {% endif %}
+            {% if e.stacktrace %}<details><summary>Technical details / stack trace</summary><pre>{{ e.stacktrace }}</pre></details>{% endif %}
+        </div>
+    </div>
+    {% endmacro %}
+
+    {% set tags = {"cold_start":"on app start", "rotation":"on rotation", "resume":"on return from background",
+                   "explore":"while exploring", "screen":"while exploring", "install":"on install",
+                   "activity":"direct launch"} %}
+
+    {% if r.hard %}
+    <h2 id="problems">Problems found <span class="count">{{ r.hard|length }}</span></h2>
+    {% for e in r.hard %}{{ issue(e, tags.get(e.check, "device test")) }}{% endfor %}
+    {% endif %}
+
+    {% if r.direct %}
+    <h2 id="direct">Screens that crashed when opened on their own <span class="count">{{ r.direct|length }}</span></h2>
+    <p class="lead">Each screen was also started directly, without going through the app. A crash here is a real bug
+       if the screen can be reached that way (deep link, notification); otherwise it usually means the screen expects
+       data from the previous screen.</p>
+    {% for e in r.direct %}{{ issue(e, "direct launch") }}{% endfor %}
+    {% endif %}
+
+    {% if r.warnings %}
+    <h2 id="warnings">Warnings <span class="count">{{ r.warnings|length }}</span></h2>
+    {% for e in r.warnings %}{{ issue(e, tags.get(e.check, "device test")) }}{% endfor %}
+    {% endif %}
+
+    {% for d in r.devices %}
+    <h2 id="device-{{ loop.index }}">Device · {{ d.name }}</h2>
+    <div class="devmeta">
+        {% if d.cold_start_ms %}<span>Cold start <b>{{ d.cold_start_ms }} ms</b></span>{% endif %}
+        <span>Screens explored <b>{{ d.screens }}</b></span>
+        <span>Automatic taps <b>{{ d.taps }}</b></span>
+        {% if d.seconds %}<span>Exploration time <b>{{ d.seconds }} s</b></span>{% endif %}
+        <span>Problems <b>{{ d.problems }}</b></span>
+    </div>
+    <table>
+        <tr><th style="width:24%">Check</th><th style="width:16%">Result</th><th>Details</th></tr>
+        {% for e in r.install + r.lifecycle if e.device == d.name %}
+        <tr><td>{{ e.activity }}</td><td><span class="pill {{ e.cls }}">{{ e.status }}</span></td><td>{{ e.note }}</td></tr>
+        {% endfor %}
+        {% for e in r.scan if e.device == d.name %}
+        <tr><td>Open “{{ e.activity }}” directly</td><td><span class="pill {{ e.cls }}">{{ e.status }}</span></td><td>{{ e.note }}</td></tr>
+        {% endfor %}
+    </table>
+    {% if d.shots %}
+    <h3 style="margin-top:18px">Screens visited ({{ d.shots|length }})</h3>
+    <div class="gallery">
+        {% for e in d.shots %}
+        <div class="shot">
+            {% if e.screenshot %}<a href="/shot/{{ r.run_id }}/{{ e.screenshot }}?token={{ token }}" target="_blank"><img loading="lazy" src="/shot/{{ r.run_id }}/{{ e.screenshot }}?token={{ token }}" alt="{{ e.activity }}"></a>{% endif %}
+            <div class="cap">{{ loop.index }}. {{ e.activity }}</div>
+            <div class="sub">{{ (e.steps or ["—"])[-1] }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endfor %}
+
+    {% if r.policy %}
+    <h2 id="policy">Policy &amp; security audit</h2>
+    <table>
+        <tr><th style="width:26%">Check</th><th style="width:16%">Result</th><th>Details</th></tr>
+        {% for e in r.policy %}
+        <tr><td>{{ e.activity|replace("_"," ")|title }}</td><td><span class="pill {{ e.cls }}">{{ e.status }}</span></td><td>{{ e.note }}</td></tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    {% if r.compat %}
+    <h2 id="forecast">Device compatibility forecast <span class="count">{{ r.compat_total }} Android models · simulated</span></h2>
+    <p class="lead">An estimate from each model's specifications and what the app needs - nothing was run on these phones.
+       Each model counts once, so a share here is a share of phone models, not of users.
+       {% if r.compat_scope %}{{ r.compat_scope }}{% endif %}</p>
+    <table>
+        <tr><th style="width:24%">Forecast</th><th style="width:10%">Models</th><th style="width:22%">Share</th><th>Why / examples</th></tr>
+        {% for c in r.compat %}
+        <tr>
+            <td><span class="pill {{ c.cls }}">{{ c.status }}</span></td>
+            <td>{{ c.count }}</td>
+            <td><div class="bar"><i class="{{ c.cls }}-f" style="width:{{ c.pct }}%"></i></div><span class="muted">{{ c.pct }}%</span></td>
+            <td>{% if c.cls != "good" %}{{ c.note }}{% if c.examples %}<div class="muted">e.g. {{ c.examples|join(", ") }}</div>{% endif %}{% else %}<span class="muted">Expected to run without issues</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    {% if r.system %}
+    <h2 id="runlog">Run log</h2>
+    <table>
+        {% for e in r.system %}
+        <tr><td style="width:16%"><span class="pill {{ e.cls }}">{{ e.status }}</span></td><td>{{ e.note }}</td></tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    <div class="foot">Generated by QA Automation Suite · run {{ r.run_id }} · {{ generated }}</div>
+</div>
+</body>
+</html>
