@@ -1,0 +1,184 @@
+# QA Automation Suite
+
+Automated QA for Android apps. Upload an APK in the web dashboard. It is tested on a real phone (or a
+virtual phone) attached to **the tester's own computer**, and you get a readable pass/fail report with
+screenshots, steps to reproduce every crash, a policy & security audit, and a compatibility forecast
+for ~8,000 Android phone models.
+
+It is meant to cut the repetitive part of manual QA. Installing, starting, rotating, backgrounding,
+opening every screen and tapping through the app all happen automatically, so testers only look at
+what the report flags.
+
+---
+
+## How it works
+
+```
+ ┌──────────────── QA server (app.py) ────────────────┐        ┌──── tester's PC ────┐
+ │ Dashboard  →  upload APK  →  checks the file        │        │ QA Agent            │
+ │            →  patches it (apktool, re-sign)         │  HTTP  │  (qa_agent.exe)     │
+ │            →  queues a run  ◄────────────────────── │◄──────►│   │  adb            │
+ │ Report  ◄── results, screenshots, live screen ◄──── │        │   ▼                 │
+ │ Static forecast (static_worker.py + mobile.csv)     │        │ phone / virtual     │
+ └─────────────────────────────────────────────────────┘        │ phone               │
+                                                                 └─────────────────────┘
+```
+
+1. A tester signs in to the dashboard and uploads an `.apk`.
+2. The server checks the upload: app bundles (`.aab`, `.xapk`), split APKs and broken files are refused
+   without using a trial. It then makes every screen launchable, re-signs the app and queues the run.
+3. The tester's **QA Agent** picks up the run and tests it on every phone attached to that computer, in parallel:
+   - install and **cold start** time
+   - **rotation** and **background / resume**
+   - **automatic exploration**: taps through the app and fills text fields with test values. It never taps
+     Delete, Pay, Buy, Log out, Send, Share, trials or prices, closes full-screen ads, and stops at sign-in screens
+   - **opens every screen directly**, with memory and CPU measured for each
+   - crash, ANR and freeze detection from the phone's crash log, with a screenshot of the screen before the problem
+4. While it runs, the dashboard shows results as they arrive and a **live view of the phone screen** (about once a second).
+5. The server then runs the **policy audit** (exported screens, debuggable, cleartext traffic and more) and the
+   **compatibility forecast**, and builds the **report**, which can be printed or saved as PDF.
+
+> The compatibility forecast is an estimate from phone specifications. Nothing is run on those phones.
+> Only the device tests are real.
+
+---
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `app.py` | Flask + Socket.IO server: dashboard, sign-in, trial limits, upload checks, APK patching, agent API, reports |
+| `config.py` | All settings (environment variables / `qa_config.json`) and tool auto-detection |
+| `qa_agent.py` | The QA Agent testers run on their own PC (standard library only) |
+| `build_agent.bat` | Builds `agent_dist\qa_agent.exe` so testers need no Python |
+| `agent_dist/` | The built agent exe the server hands out |
+| `static_worker.py` | Policy audit + compatibility forecast |
+| `live_worker.py` | Optional: tests on phones plugged into the **server** (`QA_SERVER_DEVICES=1`) |
+| `intent_utils.py` | Helpers for launching screens |
+| `mobile.csv` | Phone model specifications used by the forecast |
+| `templates/index.html` | Dashboard |
+| `templates/report.html` | Test report |
+| `sample_reports/` | Example reports (images inlined) |
+| `old/` | Earlier versions, kept for reference |
+
+---
+
+## Running the server
+
+### Requirements
+
+- **Python 3.10+**
+- **Java 11+** (a JDK; Android Studio's bundled `jbr` also works)
+- **apktool** jar, put in a `tools/` folder next to `app.py` (or set `QA_APKTOOL_JAR`)
+- **An APK signer**: `uber-apk-signer-x.y.z.jar` in `tools/`, or Android SDK build-tools (`apksigner`)
+
+### Install and start
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+```
+
+At start-up the server prints a tool check (`[ok]` / `[MISSING]`) and the addresses testers should open, e.g.
+
+```
+  Dashboard (this machine):  http://127.0.0.1:5000
+  Dashboard (for testers):   http://192.168.1.20:5000
+```
+
+Testers on the same network open the second address. Make sure the server's firewall allows that port.
+
+### Settings
+
+Set them as environment variables, or put them in a `qa_config.json` next to `app.py`
+(e.g. `{"QA_PORT": 8080}`).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `QA_BASE` | `C:\qa_ws` (Windows), `~/qa_ws` | Workspace: database, uploads, screenshots, reports |
+| `QA_HOST` / `QA_PORT` | `0.0.0.0` / `5000` | Where the server listens |
+| `QA_JAVA`, `QA_APKTOOL_JAR`, `QA_SIGNER_JAR` | auto-detected | Tool paths, if auto-detection fails |
+| `QA_ADMINS` | — | Extra admin usernames, comma separated |
+| `QA_DEFAULT_DAILY_TRIALS` | `2` | Runs per user per day (admins can change it per user) |
+| `QA_AGENT_WAIT_SECONDS` | `600` | How long a run waits for the tester's agent before finishing with the forecast only |
+| `QA_PIPELINE_TIMEOUT_SECONDS` | `600` | Time limit for patching an APK |
+| `QA_SERVER_DEVICES` | `0` | `1` = if the tester has no agent online, use phones plugged into the server instead |
+| `HRANGO_LOGIN_URL` | Hrango login API | Where sign-in is checked |
+
+### Hosting
+
+The server needs a machine that **stays running**. It keeps WebSocket connections and the job queue in
+memory, stores files on disk, accepts large uploads and runs Java tools. A PC or server in the office, a VPS,
+or a container host with a persistent disk (Render, Railway, Fly.io) all work.
+**Serverless platforms such as Vercel do not.**
+
+---
+
+## For testers: the QA Agent
+
+1. Sign in to the dashboard and click **Download QA Agent**. The zip is already linked to your account.
+2. Unzip it and double-click **`qa_agent.exe`**. On Mac/Linux run `sh start_agent.sh`, which needs Python 3.8+.
+   If adb is missing, the agent offers to download it.
+3. Plug in a phone with **USB debugging** on: Settings › About phone › tap *Build number* 7 times, then
+   Settings › Developer options › *USB debugging*. Tap **Allow** on the phone.
+4. The dashboard's **Test devices** panel shows the phone as ready. Upload your APK.
+
+Keep the agent window open while testing. The folder contains your personal sign-in token, so don't share it.
+
+### No phone? Use the virtual phone
+
+Start the agent without a phone and answer **y** to *"Use a virtual phone instead?"*, or run it with `--virtual`.
+
+- The first time, it downloads **Google's Android emulator and an Android 14 phone image** from
+  `dl.google.com`. That's about 2 GB, downloaded once into `virtual_phone\` next to the agent.
+  It shows the sizes and asks first. Agreeing accepts
+  [Google's Android SDK License](https://developer.android.com/studio/terms).
+- **Android Studio is not needed.** If Android Studio's emulator is already installed, the agent uses it
+  and downloads nothing.
+- Needs ~4 GB free memory, ~5 GB free disk and **virtualization turned on**: Intel VT-x / AMD-V in the BIOS,
+  plus the *Windows Hypervisor Platform* feature on Windows. The agent says what to switch on if it is missing.
+- It runs hidden, on its own port (`emulator-5580`), and stops when the agent stops.
+
+### Agent options
+
+| Option | What it does |
+|---|---|
+| `--virtual` / `--no-virtual` | Always / never use the virtual phone (the choice is remembered) |
+| `--show-phone` | Show the virtual phone's window |
+| `--devices SERIAL1,SERIAL2` | Test only these phones (by default all attached phones are tested in parallel) |
+| `--keep-app` | Leave the app installed after the run (by default it is removed before and after) |
+| `--no-live` | Don't send the live screen to the dashboard |
+| `--server URL`, `--login`, `--token` | Connect to a different server or account |
+| `--yes` | Answer yes to download prompts (adb, virtual phone) |
+
+### Tips
+
+- **Apps that need sign-in:** tick *"App needs sign-in — give me 60 s on the phone first"* when uploading,
+  then sign in on the phone before the automatic tests start.
+- **Test depth:** *Quick* (~2 min) skips exploration. *Standard* (~5 min, 40 taps) and *Deep* (~12 min, 120 taps)
+  tap through the app.
+- Only single `.apk` files can be tested. Build a universal APK from an app bundle before uploading.
+
+---
+
+## Building the agent exe
+
+After changing `qa_agent.py`, rebuild the exe:
+
+```powershell
+build_agent.bat
+```
+
+The server only hands out `agent_dist\qa_agent.exe` while it is **newer than `qa_agent.py`**. Otherwise testers
+get the Python version and the start-up message says the exe is stale.
+
+---
+
+## Admin
+
+Admins see an **Admin panel** button in the top bar:
+
+- **Users:** today's usage per user, set a user's daily limit, reset today's usage.
+- **Run history:** every run with crash, risk and stable counts, its failures, report and JSON download.
