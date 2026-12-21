@@ -245,9 +245,15 @@ computer. To run a virtual phone on **your own** computer instead, start the age
 
 - **Apps that need sign-in:** tick *"App needs sign-in — give me 60 s on the phone first"* when uploading,
   then sign in on the phone before the automatic tests start.
-- **The dashboard:** **+ New test** opens the upload form. Below it, the run's summary (phone test, Google Play,
-  security), then the tabs *Phone test*, *Google Play* and *Log*. **Phone** (top right) opens the virtual phone
-  and your connected devices in a side panel.
+- **The dashboard** has three columns. On the left, the **New test** form. In the middle, the run: its status,
+  the phone test / Google Play / security tiles, a **Summary** chart (passed, warnings and failures of the phone test;
+  blockers, warnings and notes of the policy check; hover a bar for the numbers, or *Show as table*), then the tabs
+  *Phone test*, *Google Play* and *Log*. On the right, a small **Phone** card with the virtual phone and your
+  connected devices.
+- **The slider** between the form and the run: drag it to make the form wider or narrower, drag it all the way
+  left or double-click it to hide the form (**+ New test** brings it back).
+- **The phone card** can be dragged by its title bar anywhere in the window; double-click the title bar to put it
+  back. **–** makes it small, **✕** hides it (the **Phone** button brings it back). The page remembers all of this.
 - **Test depth:** *Quick* (~2 min) skips exploration. *Standard* (~5 min, 40 taps) and *Deep* (~12 min, 120 taps)
   tap through the app.
 - Only single `.apk` files can be tested. Build a universal APK from an app bundle before uploading.

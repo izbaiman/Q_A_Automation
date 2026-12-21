@@ -71,17 +71,42 @@
         .divider { width:1px; height:22px; background:var(--line); }
 
         /* page */
-        .page { max-width:1240px; margin:0 auto; padding:26px 28px 60px; }
+        .page { padding:22px 24px 60px; }
+
+        /* three columns: new test | slider | run | phone */
+        .workspace { --left:360px; display:grid; grid-template-columns:var(--left) 14px minmax(0,1fr) 300px; align-items:start; }
+        .workspace.side-hidden { grid-template-columns:0 14px minmax(0,1fr) 300px; }
+        .workspace.no-rail { grid-template-columns:var(--left) 14px minmax(0,1fr); }
+        .workspace.no-rail.side-hidden { grid-template-columns:0 14px minmax(0,1fr); }
+        .workspace.no-rail .rail .rail-hint { display:none !important; }
+        .side { position:sticky; top:82px; min-width:0; max-height:calc(100vh - 100px); overflow-x:hidden; overflow-y:auto; transition:opacity .2s; border-radius:var(--r); }
+        .side-hidden .side { opacity:0; pointer-events:none; }
+        .workspace.dragging { user-select:none; cursor:col-resize; }
+        .splitter { position:sticky; top:82px; height:calc(100vh - 110px); cursor:col-resize; display:flex; align-items:center; justify-content:center; touch-action:none; }
+        .splitter::before { content:""; width:2px; height:100%; border-radius:2px; background:transparent; transition:background .15s; }
+        .splitter:hover::before, .dragging .splitter::before { background:var(--primary-line); }
+        .splitter .grip { position:absolute; width:14px; height:44px; border-radius:7px; background:#fff; border:1px solid var(--line);
+                          box-shadow:var(--shadow); display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:10px; }
+        .splitter:hover .grip { border-color:var(--primary-line); color:var(--primary); }
+        .center { min-width:0; }
+        .rail { min-width:0; padding-left:20px; align-self:stretch; }
+        .rail-hint { position:sticky; top:82px; border:1.5px dashed var(--line); border-radius:var(--r); padding:22px 16px; text-align:center; font-size:.8rem; color:var(--faint); display:none; }
+        .rail.empty .rail-hint { display:block; }
+        @media (max-width:1280px) { .workspace, .workspace.side-hidden { grid-template-columns:var(--left) 14px minmax(0,1fr); }
+                                    .workspace.side-hidden { grid-template-columns:0 14px minmax(0,1fr); }
+                                    .rail { position:absolute; width:0; height:0; padding:0; overflow:visible; } .rail .rail-hint { display:none !important; } }
+        @media (max-width:900px)  { .workspace, .workspace.side-hidden, .workspace.no-rail { display:block; }
+                                    .splitter { display:none; } .side { position:static; margin-bottom:20px; }
+                                    .side-hidden .side { display:none; } }
         .card-x { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
         .card-head { display:flex; align-items:center; gap:10px; padding:15px 20px; border-bottom:1px solid var(--line-2); }
         .card-title { font-weight:650; font-size:.95rem; }
         .pane { padding:20px; }
 
         /* new test */
-        #newTest { margin-bottom:22px; overflow:hidden; }
-        #newTest.collapsed { display:none; }
-        .nt-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:20px; padding:20px; }
-        @media (max-width:900px) { .nt-grid { grid-template-columns:1fr; } }
+        #newTest { overflow:hidden; }
+        .nt-grid { display:grid; grid-template-columns:1fr; gap:18px; padding:18px; }
+        .nt-grid .drop { min-height:130px; }
         .drop { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:178px; padding:20px;
                 border:1.5px dashed #c3cfe2; border-radius:12px; cursor:pointer; color:var(--muted); background:#fafbff; text-align:center;
                 transition:border-color .15s, background .15s; min-width:0; }
@@ -143,6 +168,28 @@
         .tile .ts { font-size:.8rem; color:var(--muted); margin-top:4px; }
         .tile .ts b { color:var(--ink-2); font-weight:600; }
         .stats span { display:none; }
+
+        /* summary chart: one segmented bar per check */
+        .chart-card { margin-bottom:22px; }
+        .chart-card .pane { padding:18px 20px 16px; }
+        .seg-row { display:grid; grid-template-columns:110px minmax(0,1fr) 92px; gap:14px; align-items:center; }
+        .seg-row + .seg-row { margin-top:16px; }
+        .seg-name { font-size:.84rem; font-weight:600; color:var(--ink-2); }
+        .seg-total { font-size:.8rem; color:var(--muted); text-align:right; white-space:nowrap; }
+        .seg-bar { display:flex; gap:2px; height:28px; min-width:0; }
+        .seg-bar .blk { height:28px; border-radius:4px; min-width:4px; display:flex; align-items:center; padding-left:8px; overflow:hidden;
+                        font-size:.76rem; font-weight:650; color:#fff; cursor:default; outline:none; transition:filter .12s; }
+        .seg-bar .blk:hover, .seg-bar .blk:focus-visible { filter:brightness(.92); box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--primary-line); }
+        .seg-bar .blk.dark { color:#0b0b0b; }
+        .seg-bar .empty { flex:1; height:28px; border-radius:4px; background:#f1f4f9; display:flex; align-items:center; padding-left:10px; font-size:.78rem; color:var(--faint); }
+        .seg-legend { display:flex; gap:16px; flex-wrap:wrap; margin:6px 0 0 124px; font-size:.76rem; color:var(--muted); }
+        .seg-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+        .chart-tip { position:fixed; z-index:9000; pointer-events:none; background:#0f172a; color:#fff; font-size:.76rem; border-radius:7px;
+                     padding:6px 9px; box-shadow:0 6px 18px rgba(15,23,42,.25); display:none; white-space:nowrap; }
+        .chart-table { font-size:.8rem; margin:12px 0 0; }
+        .chart-table td, .chart-table th { padding:4px 14px 4px 0; text-align:left; }
+        .chart-table th { color:var(--faint); font-weight:600; }
+        @media (max-width:640px) { .seg-row { grid-template-columns:1fr; gap:6px; } .seg-total { text-align:left; } .seg-legend { margin-left:0; } }
 
         /* tabs */
         .tabbar { display:flex; gap:4px; padding:0 14px; border-bottom:1px solid var(--line-2); }
@@ -215,14 +262,23 @@
         .console-window { height:360px; background:#0f172a; border-radius:0 0 var(--r) var(--r); color:#cbd5e1;
                           font-family:var(--mono); font-size:.76rem; line-height:1.7; overflow-y:auto; padding:14px 20px; }
 
-        /* phone drawer */
-        .drawer-back { position:fixed; inset:0; background:rgba(15,23,42,.28); z-index:900; opacity:0; pointer-events:none; transition:opacity .2s; }
-        .drawer-back.open { opacity:1; pointer-events:auto; }
-        .drawer { position:fixed; top:0; right:0; bottom:0; width:410px; max-width:100%; background:#fff; z-index:901; box-shadow:-12px 0 40px rgba(15,23,42,.14);
-                  transform:translateX(105%); transition:transform .25s ease; display:flex; flex-direction:column; }
-        .drawer.open { transform:none; }
-        .drawer .card-head { padding:16px 20px; }
+        /* phone card: docked on the right, or dragged anywhere in the window */
+        .phone-card { width:280px; background:#fff; border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow);
+                      display:flex; flex-direction:column; max-height:calc(100vh - 100px); position:sticky; top:82px; }
+        .phone-card.floating { position:fixed; z-index:950; box-shadow:0 16px 44px rgba(15,23,42,.22); }
+        .phone-card.hidden { display:none; }
+        .phone-card .card-head { padding:10px 10px 10px 14px; cursor:grab; touch-action:none; gap:6px; user-select:none; }
+        .phone-card.moving .card-head { cursor:grabbing; }
+        .phone-card .card-head .seg button { height:24px; padding:0 9px; font-size:.76rem; }
+        .ic-btn { width:26px; height:26px; border-radius:7px; border:0; background:transparent; color:var(--muted); display:inline-flex;
+                  align-items:center; justify-content:center; font-size:.85rem; cursor:pointer; flex-shrink:0; }
+        .ic-btn:hover { background:#eef2f8; color:var(--ink); }
+        .phone-card.min .drawer-body { display:none; }
+        .phone-card.min .card-head { border-bottom:0; }
         .drawer-body { overflow-y:auto; flex:1; }
+        .drawer-body .pane { padding:14px; }
+        .phone-card .phone-frame { height:420px; max-width:210px; border-radius:24px; border-width:7px; }
+        .grip-dots { color:var(--faint); font-size:.8rem; letter-spacing:-2px; margin-right:2px; }
         .status-row { display:flex; align-items:center; gap:10px; }
         .agent-dot { width:8px; height:8px; border-radius:50%; background:var(--faint); display:inline-block; flex-shrink:0; }
         .agent-dot.on { background:#22c55e; } .agent-dot.warn { background:#f59e0b; }
@@ -316,7 +372,7 @@
     <header class="topbar">
         <span class="logo"><i></i>QA Suite</span>
         <span class="spacer"></span>
-        <button class="b b-primary b-sm" id="newTestBtn" onclick="toggleNewTest(true)">+ New test</button>
+        <button class="b b-primary b-sm" id="newTestBtn" onclick="newTestClicked()">+ New test</button>
         <span id="barTrials" class="trials-badge"></span>
         <span id="barAdmin" class="admin-badge" style="display:none">Admin</span>
         <button id="adminToggleBtn" class="b b-sm b-ghost" style="display:none" onclick="toggleAdminPanel()">Admin panel</button>
@@ -378,11 +434,13 @@
             </div>
         </div>
 
+        <div class="workspace" id="workspace">
+        <aside class="side" id="sidePane">
         <!-- NEW TEST -->
         <section id="newTest" class="card-x">
             <div class="card-head">
                 <span class="card-title">New test</span>
-                <button class="b b-sm b-ghost ms-auto" id="newTestClose" onclick="toggleNewTest(false)">Close</button>
+                <button class="b b-sm b-ghost ms-auto" id="newTestClose" onclick="toggleNewTest(false)" title="Hide (or double-click the slider)">Hide «</button>
             </div>
             <form id="uploadForm" novalidate>
                 <input type="hidden" name="checks" id="checksField" value="phone,policy">
@@ -399,7 +457,7 @@
                     <div>
                         <div class="label-sm">2 · What to check</div>
                         <div class="check-tile on" id="tilePhoneCheck">
-                            <label class="ct-head"><input type="checkbox" id="chkPhone" checked>
+                            <label class="ct-head"><input type="checkbox" id="chkPhone" checked autocomplete="off">
                                 <span><span class="t d-block">Test on a phone</span>
                                 <span class="d d-block">Installs and runs the app: start-up, rotation, tapping through, crashes and freezes.</span></span></label>
                                 <div class="check-opts" id="phoneOpts">
@@ -416,7 +474,7 @@
                                 </div>
                         </div>
                         <div class="check-tile on" id="tilePolicyCheck">
-                            <label class="ct-head"><input type="checkbox" id="chkPolicy" checked>
+                            <label class="ct-head"><input type="checkbox" id="chkPolicy" checked autocomplete="off">
                                 <span><span class="t d-block">Google Play policy</span>
                                 <span class="d d-block">Target Android version, permissions, ad and payment SDKs, 16 KB support, privacy policy, security. Takes seconds.</span></span></label>
                                 <div class="check-opts" id="policyOpts">
@@ -433,14 +491,19 @@
                 </div>
             </form>
         </section>
+        </aside>
 
+        <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+             title="Drag to resize · double-click to hide or show the New test panel"><span class="grip">⋮</span></div>
+
+        <section class="center">
         <!-- RUN SUMMARY -->
         <div class="run-head">
             <h1 id="runTitle">No test yet</h1>
             <span id="runChip" class="run-chip" style="display:none"></span>
             <span id="runStatus" class="status-pill" style="display:none"></span>
             <span style="flex:1"></span>
-            <button class="b b-sm phone-btn" id="phoneBtn" onclick="openPhone()"><span class="dot"></span>Phone</button>
+            <button class="b b-sm phone-btn" id="phoneBtn" onclick="togglePhoneCard()" title="Show or hide the phone card"><span class="dot"></span>Phone</button>
             <button id="downloadBtn" onclick="downloadReport()" class="b b-sm" disabled>JSON</button>
             <button id="reportBtn" onclick="openReport()" class="b b-sm" disabled>Open report</button>
         </div>
@@ -467,6 +530,18 @@
                 <div class="ts" id="tileSecS">Backup, network settings, exported screens, permissions</div>
             </div>
         </div>
+
+        <div class="card-x chart-card" id="chartCard">
+            <div class="card-head">
+                <span class="card-title">Summary</span>
+                <button class="b b-sm b-ghost ms-auto" id="chartTableBtn" onclick="toggleChartTable()">Show as table</button>
+            </div>
+            <div class="pane">
+                <div id="chartRows"></div>
+                <table class="chart-table" id="chartTable" style="display:none"></table>
+            </div>
+        </div>
+        <div class="chart-tip" id="chartTip" role="tooltip"></div>
 
         <div class="card-x">
             <div class="tabbar" id="mainTabs">
@@ -521,18 +596,21 @@
                 <div class="console-window" id="consoleWindow">Ready.</div>
             </div>
         </div>
-    </main>
+        </section>
 
-    <!-- PHONE DRAWER -->
-    <div class="drawer-back" id="drawerBack" onclick="closePhone()"></div>
-    <aside class="drawer" id="phoneDrawer" aria-label="Phone">
-        <div class="card-head">
-            <span class="card-title">Phone</span>
+        <div class="rail" id="phoneRail">
+            <div class="rail-hint" id="railHint">The phone card is moved.<br><button class="btn-trace" onclick="dockPhone()">Put it back here</button></div>
+    <!-- PHONE CARD -->
+    <aside class="phone-card" id="phoneCard" aria-label="Phone">
+        <div class="card-head" id="phoneHandle" title="Drag to move · double-click to put back">
+            <span class="grip-dots">⋮⋮</span>
+            <span class="card-title" style="font-size:.88rem">Phone</span>
             <div class="seg ms-auto" id="phoneTabs">
                 <button type="button" id="tabVirtual" onclick="selectPhoneTab('virtual', true)">Virtual</button>
                 <button type="button" id="tabDevices" onclick="selectPhoneTab('devices', true)">My devices</button>
             </div>
-            <button class="b b-sm b-ghost" onclick="closePhone()" aria-label="Close">✕</button>
+            <button class="ic-btn" id="phoneMinBtn" onclick="minimizePhone()" title="Minimize" aria-label="Minimize">–</button>
+            <button class="ic-btn" onclick="togglePhoneCard(false)" title="Hide (the Phone button brings it back)" aria-label="Hide">✕</button>
         </div>
         <div class="drawer-body">
             <div class="pane" id="paneVirtual">
@@ -575,6 +653,9 @@
             </div>
         </div>
     </aside>
+        </div>
+        </div>
+    </main>
 </div>
 
 <!-- ===================================================== -->
@@ -631,7 +712,7 @@ function showApp(username, isAdmin, trialsToday, dailyLimit) {
         document.getElementById("adminToggleBtn").style.display = "inline-block";
     }
     startAgentWatch();
-    toggleNewTest(!currentRunId);
+    toggleNewTest(localStorage.getItem("qa_side") !== "hidden");
     if (currentRunId) { setRunHeader("loading"); loadPlayCard(currentRunId); }
 }
 
@@ -1141,6 +1222,7 @@ function showLive(runId, device, label, ts) {
     }
     card.style.display = "";
     document.getElementById("phoneBtn").classList.add("live");
+    if (phoneCard.classList.contains("hidden")) togglePhoneCard(true);
     if (phoneTab !== "devices" && vp.state !== "ready") selectPhoneTab("devices");
     document.getElementById("liveBadge").style.display = "";
     document.getElementById("liveNote").textContent = "What the phone shows right now, about once a second.";
@@ -1204,6 +1286,7 @@ function setTile(id, cls, value, sub) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function updateSummary() {
+    renderSummaryChart();
     if (!currentRunId) return;
     // Phone test
     if (!run.phone) {
@@ -1256,23 +1339,200 @@ function updateSummary() {
 // LAYOUT — new test panel, result tabs, phone drawer
 // ============================================================
 function toggleNewTest(open) {
-    document.getElementById("newTest").classList.toggle("collapsed", !open);
-    document.getElementById("newTestClose").style.display = currentRunId ? "" : "none";
-    if (open) document.getElementById("newTest").scrollIntoView({ block: "nearest" });
+    document.getElementById("workspace").classList.toggle("side-hidden", !open);
+    localStorage.setItem("qa_side", open ? "shown" : "hidden");
+    document.getElementById("newTestBtn").textContent = open ? "+ New test" : "+ New test »";
 }
+function newTestClicked() {
+    const hidden = document.getElementById("workspace").classList.contains("side-hidden");
+    toggleNewTest(true);
+    if (!hidden) document.getElementById("dropZone").animate(
+        [{ boxShadow: "0 0 0 0 rgba(37,99,235,.5)" }, { boxShadow: "0 0 0 8px rgba(37,99,235,0)" }], { duration: 700 });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// The slider between the New test panel and the run: drag to resize, double-click (or Enter) to hide/show.
+(() => {
+    const ws = document.getElementById("workspace"), sp = document.getElementById("splitter");
+    const MIN = 300, MAX = 620;
+    const setLeft = px => { ws.style.setProperty("--left", Math.round(px) + "px"); };
+    const saved = parseInt(localStorage.getItem("qa_left"), 10);
+    if (saved >= MIN && saved <= MAX) setLeft(saved);
+    let start = null;
+    sp.addEventListener("pointerdown", e => {
+        if (e.button !== 0) return;
+        sp.setPointerCapture(e.pointerId);
+        const hidden = ws.classList.contains("side-hidden");
+        start = { x: e.clientX, w: hidden ? 0 : document.getElementById("sidePane").getBoundingClientRect().width, moved: false };
+    });
+    sp.addEventListener("pointermove", e => {
+        if (!start) return;
+        const dx = e.clientX - start.x;
+        if (!start.moved && Math.abs(dx) < 4) return;
+        if (!start.moved) { start.moved = true; ws.classList.add("dragging"); }
+        const w = start.w + dx;
+        if (w < MIN - 80) { toggleNewTest(false); return; }       // dragged shut
+        if (ws.classList.contains("side-hidden")) toggleNewTest(true);
+        setLeft(Math.min(MAX, Math.max(MIN, w)));
+    });
+    const end = () => {
+        if (!start) return;
+        if (start.moved && !ws.classList.contains("side-hidden"))
+            localStorage.setItem("qa_left", parseInt(ws.style.getPropertyValue("--left"), 10) || 360);
+        start = null; ws.classList.remove("dragging");
+    };
+    sp.addEventListener("pointerup", end); sp.addEventListener("pointercancel", end);
+    sp.addEventListener("dblclick", () => toggleNewTest(ws.classList.contains("side-hidden")));
+    sp.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleNewTest(ws.classList.contains("side-hidden")); }
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            const cur = parseInt(getComputedStyle(ws).getPropertyValue("--left"), 10) || 360;
+            const w = Math.min(MAX, Math.max(MIN, cur + (e.key === "ArrowLeft" ? -20 : 20)));
+            setLeft(w); localStorage.setItem("qa_left", w);
+        }
+    });
+})();
 function showTab(name) {
     document.querySelectorAll("#mainTabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
     document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
 }
-function openPhone() {
-    document.getElementById("phoneDrawer").classList.add("open");
-    document.getElementById("drawerBack").classList.add("open");
+// ---- the phone card: docked in the right column, or dragged anywhere inside the window ----
+const phoneCard = document.getElementById("phoneCard");
+const narrowScreen = () => window.matchMedia("(max-width:1280px)").matches;
+function placePhone(x, y) {                          // keep the whole header inside the window
+    const w = phoneCard.offsetWidth, h = phoneCard.querySelector(".card-head").offsetHeight;
+    x = Math.min(Math.max(8, x), window.innerWidth - w - 8);
+    y = Math.min(Math.max(8, y), window.innerHeight - h - 8);
+    phoneCard.style.left = x + "px"; phoneCard.style.top = y + "px";
+    return { x, y };
 }
-function closePhone() {
-    document.getElementById("phoneDrawer").classList.remove("open");
-    document.getElementById("drawerBack").classList.remove("open");
+function floatPhone(x, y) {
+    phoneCard.classList.add("floating");            // position:fixed - it stays in the page, nothing re-parented
+    const p = placePhone(x, y);
+    document.getElementById("phoneRail").classList.add("empty");
+    document.getElementById("workspace").classList.toggle("no-rail", false);
+    return p;
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape") closePhone(); });
+function dockPhone() {
+    if (narrowScreen()) {                            // no right column on narrow screens: float bottom-right
+        floatPhone(window.innerWidth, window.innerHeight);
+        localStorage.removeItem("qa_phone_pos");
+        return;
+    }
+    phoneCard.classList.remove("floating");
+    phoneCard.style.left = phoneCard.style.top = "";
+    document.getElementById("phoneRail").classList.remove("empty");
+    localStorage.removeItem("qa_phone_pos");
+}
+function togglePhoneCard(show) {
+    if (show === undefined) show = phoneCard.classList.contains("hidden");
+    phoneCard.classList.toggle("hidden", !show);
+    localStorage.setItem("qa_phone_hidden", show ? "" : "1");
+    const docked = !phoneCard.classList.contains("floating");
+    document.getElementById("workspace").classList.toggle("no-rail", !show && docked);
+    if (show) {
+        if (phoneCard.classList.contains("min")) minimizePhone();
+        phoneCard.animate([{ transform: "scale(.97)", opacity: .4 }, { transform: "none", opacity: 1 }], { duration: 180 });
+    }
+}
+function minimizePhone() {
+    const min = phoneCard.classList.toggle("min");
+    document.getElementById("phoneMinBtn").textContent = min ? "▢" : "–";
+    document.getElementById("phoneMinBtn").title = min ? "Restore" : "Minimize";
+    if (phoneCard.classList.contains("floating")) placePhone(phoneCard.offsetLeft, phoneCard.offsetTop);
+}
+function openPhone() { togglePhoneCard(true); }
+(() => {
+    const handle = document.getElementById("phoneHandle");
+    let drag = null;
+    handle.addEventListener("pointerdown", e => {
+        if (e.button !== 0 || e.target.closest("button")) return;
+        const r = phoneCard.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, r, moved: false };
+        e.preventDefault();
+    });
+    window.addEventListener("pointermove", e => {
+        if (!drag) return;
+        if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+        if (!drag.moved) { drag.moved = true; phoneCard.classList.add("moving");
+                           if (!phoneCard.classList.contains("floating")) floatPhone(drag.r.left, drag.r.top); }
+        placePhone(e.clientX - drag.dx, e.clientY - drag.dy);
+    });
+    const end = () => {
+        if (drag && drag.moved)
+            localStorage.setItem("qa_phone_pos", JSON.stringify({ x: phoneCard.offsetLeft, y: phoneCard.offsetTop }));
+        drag = null; phoneCard.classList.remove("moving");
+    };
+    window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+    handle.addEventListener("dblclick", e => { if (!e.target.closest("button")) dockPhone(); });
+
+    // start where it was left
+    let pos = null;
+    try { pos = JSON.parse(localStorage.getItem("qa_phone_pos") || "null"); } catch (_) {}
+    if (pos) floatPhone(pos.x, pos.y); else if (narrowScreen()) dockPhone();
+    if (localStorage.getItem("qa_phone_hidden") === "1") togglePhoneCard(false);
+    let wasNarrow = narrowScreen();
+    window.addEventListener("resize", () => {
+        if (phoneCard.classList.contains("floating")) placePhone(phoneCard.offsetLeft, phoneCard.offsetTop);
+        const n = narrowScreen();
+        if (n !== wasNarrow) { wasNarrow = n; if (!localStorage.getItem("qa_phone_pos")) dockPhone(); }
+    });
+})();
+
+// ---- summary chart: one segmented bar per check ----
+const CHART_COLORS = { fail: "#dc3c3d", warn: "#fbb315", pass: "#0aac23", note: "#94a3b8" };
+let chartData = [];
+function renderSummaryChart() {
+    const c = run.play, n = (c && c.counts) || {};
+    const rows = [];
+    if (currentRunId && run.phone)
+        rows.push({ name: "Phone test", parts: [
+            { k: "fail", label: "Failures", v: stats.crash }, { k: "warn", label: "Warnings", v: stats.risks },
+            { k: "pass", label: "Passed", v: stats.stable }],
+            empty: run.done ? "No phone results were recorded" : "Waiting for phone results…" });
+    if (currentRunId && run.policy)
+        rows.push({ name: "Google Play", parts: [
+            { k: "fail", label: "Blockers", v: n.BLOCK || 0 }, { k: "warn", label: "Warnings", v: n.WARN || 0 },
+            { k: "note", label: "Notes", v: (n.INFO || 0) + (n.REVIEW || 0) }],
+            empty: c && c.state === "done" ? "No policy problems found" : "Checking…" });
+    chartData = rows;
+    const box = document.getElementById("chartRows");
+    if (!rows.length) {
+        box.innerHTML = '<div class="muted" style="font-size:.84rem">Start a test to see how many checks passed, need a look, or failed.</div>';
+        document.getElementById("chartTable").innerHTML = "";
+        return;
+    }
+    box.innerHTML = rows.map((r, ri) => {
+        const total = r.parts.reduce((a, p) => a + p.v, 0);
+        const blocks = total ? r.parts.filter(p => p.v > 0).map(p => {
+            const share = Math.round(p.v / total * 100);
+            const tip = `${r.name} · ${p.label}: ${p.v} (${share}%)`;
+            return `<span class="blk ${p.k === "warn" ? "dark" : ""}" style="flex:${p.v} 1 0;background:${CHART_COLORS[p.k]}"
+                          tabindex="0" aria-label="${escHtml(tip)}" data-tip="${escHtml(tip)}">${p.v / total >= 0.08 ? p.v : ""}</span>`;
+        }).join("") : `<span class="empty">${escHtml(r.empty)}</span>`;
+        return `<div class="seg-row"><span class="seg-name">${r.name}</span>
+                    <div class="seg-bar" role="img" aria-label="${escHtml(r.name + ": " + r.parts.map(p => p.label + " " + p.v).join(", "))}">${blocks}</div>
+                    <span class="seg-total">${total} ${r.name === "Phone test" ? (total === 1 ? "check" : "checks") : (total === 1 ? "finding" : "findings")}</span></div>
+                <div class="seg-legend">${r.parts.map(p => `<span><i style="background:${CHART_COLORS[p.k]}"></i>${p.label}</span>`).join("")}</div>`;
+    }).join("");
+    document.getElementById("chartTable").innerHTML =
+        `<tr><th>Check</th>${["", "", ""].map((_, i) => "<th>" + rows[0].parts[i].label + (rows[1] ? " / " + rows[1].parts[i].label : "") + "</th>").join("")}</tr>` +
+        rows.map(r => `<tr><td>${r.name}</td>${r.parts.map(p => `<td>${p.v}</td>`).join("")}</tr>`).join("");
+}
+function toggleChartTable() {
+    const t = document.getElementById("chartTable"), show = t.style.display === "none";
+    t.style.display = show ? "" : "none";
+    document.getElementById("chartTableBtn").textContent = show ? "Hide table" : "Show as table";
+}
+(() => {
+    const tip = document.getElementById("chartTip"), box = document.getElementById("chartRows");
+    const show = (el, x, y) => { tip.textContent = el.dataset.tip; tip.style.display = "block";
+                                 tip.style.left = Math.min(x + 12, window.innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (y - 36) + "px"; };
+    box.addEventListener("pointermove", e => { const b = e.target.closest(".blk"); b ? show(b, e.clientX, e.clientY) : (tip.style.display = "none"); });
+    box.addEventListener("pointerleave", () => tip.style.display = "none");
+    box.addEventListener("focusin", e => { const b = e.target.closest(".blk"); if (b) { const r = b.getBoundingClientRect(); show(b, r.left, r.top); } });
+    box.addEventListener("focusout", () => tip.style.display = "none");
+})();
 
 // The two checks: at least one must be ticked.
 function syncChecks() {
@@ -1766,7 +2026,6 @@ document.getElementById("uploadForm").onsubmit = async (e) => {
             showRunChip(result.apk_name);
             updateTrialsBadge(result.trials_used, result.trials_used + result.trials_left);
             submitBtn.innerText = "Running…";
-            toggleNewTest(false);
             window.resetDropZone();
             updateSummary();
         }
