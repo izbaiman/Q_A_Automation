@@ -5,28 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>QA Report — {{ r.meta.apk_name or r.run_id }}</title>
 <style>
-    :root { --ink:#101828; --ink-2:#344054; --muted:#667085; --faint:#98a2b3; --line:#e4e7ec; --line-soft:#eef0f3;
-            --bg:#f5f6f8; --accent:#2563eb;
+    :root { --ink:#111; --ink-2:#3f3f46; --muted:#71717a; --faint:#a1a1aa; --line:#ebebeb; --line-soft:#f3f3f3;
+            --bg:#fafafa; --accent:#111;
             --bad:#b42318; --bad-bg:#fef3f2; --warn:#b54708; --warn-bg:#fffaeb;
             --good:#067647; --good-bg:#ecfdf3; --info:#175cd3; --info-bg:#eff8ff;
             --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace; }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.55 "Inter","Segoe UI",system-ui,sans-serif; }
-    .topbar { background:#0c111d; color:#cfd4dc; height:52px; padding:0 24px; display:flex; align-items:center; gap:10px; }
-    .brand-mark { width:28px; height:28px; border-radius:7px; background:var(--accent); color:#fff; display:inline-flex;
-                  align-items:center; justify-content:center; font-weight:800; font-size:.74rem; letter-spacing:.5px; }
-    .brand-name { color:#fff; font-weight:700; font-size:.94rem; }
-    .topbar .crumb { color:#85888e; font-size:.84rem; }
+    .topbar { background:#fff; border-bottom:1px solid var(--line); height:56px; padding:0 28px; display:flex; align-items:center; gap:10px; }
+    .brand-mark { width:22px; height:22px; border-radius:6px; background:var(--ink); display:inline-block; position:relative; }
+    .brand-mark::after { content:""; position:absolute; inset:6px; border:2px solid #fff; border-radius:3px; }
+    .brand-name { color:var(--ink); font-weight:600; font-size:.95rem; }
+    .topbar .crumb { color:var(--faint); font-size:.86rem; }
     .topbar .spacer { flex:1; }
-    .topbar button { background:transparent; color:#cfd4dc; border:1px solid #333741; border-radius:6px; padding:5px 12px;
-                     font-weight:600; font-size:.8rem; cursor:pointer; }
-    .topbar button:hover { background:#1f242f; color:#fff; }
+    .topbar button { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; height:30px; padding:0 12px;
+                     font-weight:500; font-size:.82rem; cursor:pointer; }
+    .topbar button:hover { background:#f6f6f6; }
     .page { max-width:1120px; margin:0 auto; padding:28px 24px 64px; }
     .head { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px; }
-    .eyebrow { font-size:.72rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+    .eyebrow { font-size:.72rem; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
     h1 { font-size:1.45rem; margin:4px 0 14px; letter-spacing:-.015em; word-break:break-word; }
     h2 { font-size:1.02rem; margin:36px 0 12px; display:flex; align-items:center; gap:8px; scroll-margin-top:16px; }
-    h2 .count { font-size:.74rem; font-weight:700; color:var(--muted); background:#eaecf0; border-radius:999px; padding:1px 9px; }
+    h2 .count { font-size:.74rem; font-weight:500; color:var(--muted); background:#f0f0f0; border-radius:999px; padding:1px 9px; }
     h3 { font-size:.94rem; margin:0 0 6px; }
     .muted { color:var(--muted); }
     .lead { color:var(--muted); font-size:.86rem; margin:-4px 0 14px; max-width:820px; }
@@ -36,7 +36,7 @@
     .devmeta { display:flex; flex-wrap:wrap; gap:6px 20px; color:var(--muted); font-size:.84rem; margin-bottom:12px; }
     .devmeta b { color:var(--ink); }
     .verdict { margin:16px 0 0; border-radius:12px; padding:18px 22px; border:1px solid; border-left-width:5px; }
-    .verdict .label { font-size:1.25rem; font-weight:800; letter-spacing:.2px; }
+    .verdict .label { font-size:1.2rem; font-weight:600; letter-spacing:.2px; }
     .verdict .why { color:var(--ink-2); margin-top:2px; }
     .bad  { color:var(--bad);  background:var(--bad-bg);  border-color:#fecdca; }
     .warn { color:var(--warn); background:var(--warn-bg); border-color:#fedf89; }
@@ -49,7 +49,7 @@
     .tile .n { font-size:1.5rem; font-weight:700; letter-spacing:-.02em; }
     .tile .t { font-size:.76rem; font-weight:600; color:var(--muted); }
     .toc { display:flex; flex-wrap:wrap; gap:6px; margin-top:18px; }
-    .toc a { font-size:.8rem; font-weight:600; color:var(--ink-2); text-decoration:none; background:#fff; border:1px solid var(--line);
+    .toc a { font-size:.8rem; font-weight:500; color:var(--ink-2); text-decoration:none; background:#fff; border:1px solid var(--line);
              border-radius:999px; padding:4px 12px; }
     .toc a:hover { border-color:#d0d5dd; color:var(--ink); }
     .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:10px; break-inside:avoid; }
@@ -60,16 +60,16 @@
     .issue.sev-warn { border-left:4px solid #f79009; }
     .where { color:var(--muted); font-weight:400; font-size:.84rem; }
     .pill { display:inline-block; border-radius:999px; padding:1px 9px; font-size:.74rem; font-weight:600; border:1px solid; white-space:nowrap; }
-    .steps-label { margin-top:10px; font-size:.72rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    .steps-label { margin-top:10px; font-size:.72rem; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
     ol.steps { margin:6px 0 4px; padding-left:22px; color:var(--ink-2); }
     ol.steps li { margin:1px 0; }
     details { margin-top:8px; }
-    summary { cursor:pointer; font-weight:600; color:var(--info); font-size:.84rem; }
-    pre { background:#0c111d; color:#e4e7ec; border-radius:8px; padding:12px 14px; font:.74rem/1.5 var(--mono); overflow:auto;
+    summary { cursor:pointer; font-weight:500; color:#2563eb; font-size:.84rem; }
+    pre { background:#fafafa; color:var(--ink-2); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font:.74rem/1.5 var(--mono); overflow:auto;
           max-height:340px; white-space:pre-wrap; word-break:break-word; }
     table { width:100%; border-collapse:separate; border-spacing:0; background:#fff; border:1px solid var(--line); border-radius:10px;
             overflow:hidden; font-size:.86rem; }
-    th { text-align:left; font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:#f9fafb; }
+    th { text-align:left; font-size:.74rem; font-weight:500; color:var(--faint); background:#fff; }
     th, td { padding:10px 14px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
     tr:last-child td { border-bottom:none; }
     .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
@@ -88,7 +88,7 @@
 </head>
 <body>
 <div class="topbar">
-    <span class="brand-mark">QA</span><span class="brand-name">QA Automation Suite</span>
+    <span class="brand-mark"></span><span class="brand-name">QA Suite</span>
     <span class="crumb">/ Test report</span>
     <span class="spacer"></span>
     <button onclick="window.print()">Print / Save as PDF</button>

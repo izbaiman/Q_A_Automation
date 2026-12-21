@@ -7,298 +7,234 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
     <style>
-        /* ===== DESIGN TOKENS ===== */
         :root {
-            --bg:#f5f6f8; --surface:#ffffff; --line:#e4e7ec; --line-soft:#eef0f3;
-            --ink:#101828; --ink-2:#344054; --muted:#667085; --faint:#98a2b3;
-            --accent:#2563eb; --accent-ink:#1d4ed8; --accent-soft:#eff4ff;
-            --ok:#067647;   --ok-soft:#ecfdf3;   --ok-line:#abefc6;
-            --warn:#b54708; --warn-soft:#fffaeb; --warn-line:#fedf89;
-            --bad:#b42318;  --bad-soft:#fef3f2;  --bad-line:#fecdca;
-            --info:#175cd3; --info-soft:#eff8ff; --info-line:#b2ddff;
-            --violet:#6941c6; --violet-soft:#f4f3ff;
-            --radius:10px; --radius-sm:6px;
-            --shadow:0 1px 2px rgba(16,24,40,.05);
+            --bg:#fafafa; --surface:#fff; --line:#ebebeb; --line-2:#f3f3f3;
+            --ink:#111; --ink-2:#3f3f46; --muted:#71717a; --faint:#a1a1aa;
+            --primary:#111; --primary-hover:#2a2a2a; --link:#2563eb;
+            --ok:#15803d; --ok-bg:#f0fdf4; --warn:#b45309; --warn-bg:#fffbeb;
+            --bad:#b91c1c; --bad-bg:#fef2f2; --info:#1d4ed8; --info-bg:#eff6ff; --violet:#6d28d9; --violet-bg:#f5f3ff;
+            --r:12px; --r-sm:8px;
             --font:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
             --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
         }
-        html, body { background:var(--bg); color:var(--ink); font-family:var(--font); font-size:14px; }
-        h1,h2,h3,h4,h5,h6 { color:var(--ink); }
-        .btn { font-weight:600; border-radius:var(--radius-sm); font-size:.86rem; }
-        .btn-primary { background:var(--accent); border-color:var(--accent); }
-        .btn-primary:hover { background:var(--accent-ink); border-color:var(--accent-ink); }
-        .btn-light-outline { background:#fff; border:1px solid var(--line); color:var(--ink-2); }
-        .btn-light-outline:hover { background:#f9fafb; border-color:#d0d5dd; color:var(--ink); }
-        .btn-light-outline:disabled { color:var(--faint); background:#fff; border-color:var(--line-soft); }
-        .form-control, .form-select { border-color:#d0d5dd; border-radius:var(--radius-sm); font-size:.88rem; }
-        .form-control:focus, .form-select:focus { border-color:#84adff; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
-        .field-label { display:block; font-size:.78rem; font-weight:600; color:var(--ink-2); margin-bottom:6px; }
-        .field-hint { font-size:.76rem; color:var(--muted); }
+        * { box-sizing:border-box; }
+        html, body { background:var(--bg); color:var(--ink); font-family:var(--font); font-size:14px; -webkit-font-smoothing:antialiased; }
+        a { color:var(--link); }
+        button { font-family:inherit; }
 
-        /* ===== LOGIN ===== */
-        #loginOverlay {
-            position:fixed; inset:0; z-index:9999; background:var(--bg);
-            display:flex; align-items:center; justify-content:center; padding:24px;
-        }
+        /* buttons + fields */
+        .b { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:34px; padding:0 14px;
+             border-radius:var(--r-sm); border:1px solid var(--line); background:#fff; color:var(--ink); font-weight:500;
+             font-size:.86rem; cursor:pointer; white-space:nowrap; transition:background .15s, border-color .15s; }
+        .b:hover { background:#f6f6f6; }
+        .b:disabled { color:var(--faint); cursor:default; background:#fff; }
+        .b-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+        .b-primary:hover { background:var(--primary-hover); }
+        .b-primary:disabled { background:#d4d4d8; border-color:#d4d4d8; color:#fff; }
+        .b-sm { height:28px; padding:0 10px; font-size:.8rem; }
+        .b-ghost { border-color:transparent; background:transparent; color:var(--muted); }
+        .b-ghost:hover { background:#f2f2f2; color:var(--ink); }
+        .form-control, .form-select { border:1px solid var(--line); border-radius:var(--r-sm); font-size:.86rem; height:34px; }
+        .form-control:focus, .form-select:focus { border-color:#a1a1aa; box-shadow:0 0 0 3px rgba(17,17,17,.06); }
+        .muted { color:var(--muted); }
+        .small-note { font-size:.8rem; color:var(--muted); }
+
+        /* login */
+        #loginOverlay { position:fixed; inset:0; z-index:9999; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:24px; }
         #loginOverlay.hidden { display:none; }
-        .login-box {
-            background:var(--surface); border:1px solid var(--line); border-radius:14px;
-            padding:40px 36px; width:100%; max-width:400px; box-shadow:0 12px 32px rgba(16,24,40,.08);
-        }
-        .login-brand { display:flex; align-items:center; gap:10px; margin-bottom:28px; }
-        .login-box h2   { font-size:1.35rem; font-weight:700; margin:0 0 6px; }
-        .login-box .sub { color:var(--muted); font-size:.88rem; margin-bottom:24px; }
-        .login-box label { font-size:.78rem; font-weight:600; color:var(--ink-2); }
-        .login-box input {
-            border:1px solid #d0d5dd; color:var(--ink); border-radius:var(--radius-sm);
-            padding:10px 12px; width:100%; margin-top:6px; margin-bottom:16px; font-size:.92rem;
-        }
-        .login-box input:focus { outline:none; border-color:#84adff; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
-        .btn-login {
-            width:100%; padding:11px; background:var(--accent); border:none; border-radius:var(--radius-sm);
-            color:#fff; font-weight:600; font-size:.95rem; cursor:pointer; margin-top:4px;
-        }
-        .btn-login:hover { background:var(--accent-ink); }
+        .login-box { background:#fff; border:1px solid var(--line); border-radius:16px; padding:36px; width:100%; max-width:380px; }
+        .login-box h2 { font-size:1.25rem; font-weight:600; margin:22px 0 4px; }
+        .login-box .sub { color:var(--muted); font-size:.86rem; margin-bottom:22px; }
+        .login-box label { font-size:.8rem; font-weight:500; color:var(--ink-2); }
+        .login-box input { border:1px solid var(--line); border-radius:var(--r-sm); padding:9px 12px; width:100%; margin:6px 0 14px; font-size:.9rem; }
+        .login-box input:focus { outline:none; border-color:#a1a1aa; box-shadow:0 0 0 3px rgba(17,17,17,.06); }
+        .btn-login { width:100%; height:38px; background:var(--primary); border:none; border-radius:var(--r-sm); color:#fff; font-weight:500; cursor:pointer; }
+        .btn-login:hover { background:var(--primary-hover); }
         #loginError { color:var(--bad); font-size:.82rem; margin-top:12px; min-height:18px; }
 
-        .brand-mark {
-            width:30px; height:30px; border-radius:8px; background:var(--accent); color:#fff;
-            display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:.8rem;
-            letter-spacing:.5px; flex-shrink:0;
-        }
-        .brand-name { font-weight:700; font-size:.98rem; letter-spacing:-.01em; }
+        .logo { display:inline-flex; align-items:center; gap:9px; font-weight:600; font-size:.95rem; color:var(--ink); }
+        .logo i { width:22px; height:22px; border-radius:6px; background:var(--primary); display:inline-block; position:relative; }
+        .logo i::after { content:""; position:absolute; inset:6px; border:2px solid #fff; border-radius:3px; }
 
-        /* ===== TOP BAR ===== */
+        /* top bar */
         #mainApp.hidden { display:none; }
-        .topbar {
-            background:#0c111d; color:#cfd4dc; height:56px; padding:0 24px;
-            display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:100;
-        }
-        .topbar .brand-name { color:#fff; }
-        .topbar .brand-sub  { color:#85888e; font-size:.78rem; margin-left:-6px; }
+        .topbar { height:56px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:16px; padding:0 28px; position:sticky; top:0; z-index:100; }
         .topbar .spacer { flex:1; }
-        .topbar .user { display:flex; align-items:center; gap:8px; font-size:.84rem; color:#cfd4dc; }
-        .topbar .avatar {
-            width:28px; height:28px; border-radius:50%; background:#1f242f; color:#fff; font-weight:700;
-            font-size:.75rem; display:inline-flex; align-items:center; justify-content:center; border:1px solid #333741;
-        }
-        .topbar .username { font-weight:600; color:#fff; }
-        .btn-topbar {
-            background:transparent; color:#cfd4dc; border:1px solid #333741; border-radius:var(--radius-sm);
-            padding:5px 12px; font-size:.8rem; font-weight:600;
-        }
-        .btn-topbar:hover { background:#1f242f; color:#fff; }
-        .trials-badge {
-            background:#1f242f; color:#cfd4dc; border:1px solid #333741;
-            border-radius:999px; padding:3px 10px; font-weight:600; font-size:.76rem; white-space:nowrap;
-        }
-        .trials-badge.warn  { background:#4e1d09; color:#fec84b; border-color:#93370d; }
-        .trials-badge.empty { background:#55160c; color:#fda29b; border-color:#912018; }
-        .admin-badge {
-            background:var(--violet); color:#fff; border-radius:999px; padding:2px 9px;
-            font-size:.68rem; font-weight:700; letter-spacing:.4px;
-        }
-        /* light-surface versions inside tables */
-        .admin-table .trials-badge       { background:var(--ok-soft); color:var(--ok); border-color:var(--ok-line); }
-        .admin-table .trials-badge.warn  { background:var(--warn-soft); color:var(--warn); border-color:var(--warn-line); }
-        .admin-table .trials-badge.empty { background:var(--bad-soft); color:var(--bad); border-color:var(--bad-line); }
+        .trials-badge { font-size:.8rem; color:var(--muted); }
+        .trials-badge.warn { color:var(--warn); } .trials-badge.empty { color:var(--bad); }
+        .admin-badge { font-size:.68rem; font-weight:600; color:var(--violet); background:var(--violet-bg); border-radius:999px; padding:2px 8px; }
+        .user { display:flex; align-items:center; gap:8px; font-size:.84rem; color:var(--ink-2); }
+        .avatar { width:26px; height:26px; border-radius:50%; background:#f0f0f0; color:var(--ink); font-size:.72rem; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+        .divider { width:1px; height:20px; background:var(--line); }
 
-        /* ===== PAGE ===== */
-        .page { max-width:1640px; margin:0 auto; padding:24px; }
-        .page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
-        .page-head h1 { font-size:1.4rem; font-weight:700; margin:0; letter-spacing:-.015em; }
-        .page-head .sub { color:var(--muted); font-size:.88rem; margin-top:4px; }
-        .run-chip {
-            font-family:var(--mono); font-size:.76rem; background:#fff; border:1px solid var(--line);
-            border-radius:999px; padding:3px 10px; color:var(--ink-2);
-        }
+        /* page */
+        .page { max-width:1400px; margin:0 auto; padding:28px; }
+        .head { display:flex; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
+        .head h1 { font-size:1.3rem; font-weight:600; margin:0; letter-spacing:-.01em; }
+        .run-chip { font-family:var(--mono); font-size:.74rem; color:var(--muted); background:#f2f2f2; border-radius:6px; padding:3px 8px; }
+        .card-x { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); }
+        .card-x + .card-x { margin-top:20px; }
+        .card-head { display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line-2); }
+        .card-title { font-weight:600; font-size:.92rem; }
 
-        .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
-        .panel + .panel { margin-top:16px; }
-        .panel-head {
-            display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line-soft);
-        }
-        .panel-title { font-size:.92rem; font-weight:700; margin:0; }
-        .panel-sub   { font-size:.78rem; color:var(--muted); }
-        .panel-body  { padding:18px; }
+        /* upload bar */
+        #uploadForm { display:grid; grid-template-columns:1fr auto auto; gap:14px; align-items:center; padding:14px; }
+        .drop { position:relative; display:flex; align-items:center; gap:12px; height:52px; padding:0 16px; border:1px dashed #d4d4d8;
+                border-radius:10px; cursor:pointer; color:var(--muted); transition:border-color .15s, background .15s; min-width:0; }
+        .drop:hover, .drop.over { border-color:#71717a; background:#fafafa; }
+        .drop.has-file { border-style:solid; border-color:var(--line); color:var(--ink); }
+        .drop.invalid { border-color:var(--bad); }
+        .drop input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+        .drop .ico { width:30px; height:30px; border-radius:8px; background:#f2f2f2; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--ink-2); }
+        .drop .txt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.88rem; }
+        .drop .txt b { font-weight:500; color:var(--ink); }
+        .seg { display:inline-flex; background:#f2f2f2; border-radius:10px; padding:3px; gap:2px; }
+        .seg input { display:none; }
+        .seg label, .seg button { height:30px; padding:0 13px; border-radius:8px; font-size:.84rem; font-weight:500; color:var(--muted);
+                                  display:inline-flex; align-items:center; cursor:pointer; border:0; background:transparent; white-space:nowrap; }
+        .seg input:checked + label, .seg button.active { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+        .upload-extra { display:flex; align-items:center; gap:18px; padding:0 16px 12px; margin-top:-4px; }
+        .upload-extra .form-check-label { font-size:.82rem; color:var(--muted); }
+        #submitBtn { height:44px; padding:0 22px; }
 
-        /* ===== KPI TILES ===== */
-        .kpi { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow); height:100%; }
-        .kpi .label { font-size:.76rem; font-weight:600; color:var(--muted); display:flex; align-items:center; gap:8px; }
-        .kpi .label i { width:8px; height:8px; border-radius:2px; display:inline-block; }
-        .kpi h3 { font-size:1.75rem; font-weight:700; margin:6px 0 0; letter-spacing:-.02em; color:var(--ink) !important; }
-        .kpi .hint { font-size:.74rem; color:var(--faint); margin-top:2px; }
+        /* layout */
+        .layout { display:grid; grid-template-columns:380px minmax(0,1fr); gap:20px; margin-top:20px; align-items:start; }
+        @media (max-width:1100px) { .layout { grid-template-columns:1fr; } #uploadForm { grid-template-columns:1fr; } }
+        @media (min-width:1101px) { .side { position:sticky; top:76px; } }
 
-        /* ===== RESULTS TABLE ===== */
-        .log-box { height:560px; overflow-y:auto; }
-        #mainTable { font-size:.84rem; }
-        #mainTable thead th {
-            font-size:.72rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em;
-            background:#f9fafb; border-bottom:1px solid var(--line); padding:10px 14px; white-space:nowrap;
-        }
-        #mainTable td { padding:10px 14px; border-color:var(--line-soft); vertical-align:top; }
-        #mainTable tbody tr:hover { background:#fafbfc; }
-        .empty-state { text-align:center; padding:72px 24px; color:var(--muted); }
-        .empty-state .ttl { font-weight:600; color:var(--ink-2); font-size:.95rem; margin-bottom:4px; }
-
-        .toolbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--line-soft); }
-        .nav-pills.seg { background:#f2f4f7; border-radius:8px; padding:3px; gap:2px; flex-wrap:wrap; }
-        .nav-pills.seg .nav-link {
-            color:var(--ink-2); font-size:.8rem; font-weight:600; padding:5px 11px; border-radius:6px; border:0; background:transparent;
-        }
-        .nav-pills.seg .nav-link:hover { color:var(--ink); }
-        .nav-pills.seg .nav-link.active { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(16,24,40,.1); }
-        .seg .dot { width:7px; height:7px; border-radius:50%; display:inline-block; margin-right:6px; vertical-align:1px; }
-        .search-box { position:relative; margin-left:auto; min-width:240px; }
-        .search-box input { padding-left:32px; height:34px; }
-        .search-box svg { position:absolute; left:10px; top:10px; color:var(--faint); }
-        .count-badge { font-size:.76rem; color:var(--muted); background:#f2f4f7; border-radius:999px; padding:3px 10px; font-weight:600; }
-
-        /* ===== STATUS BADGES ===== */
-        .s-crash,.s-error,.s-fail,.s-low-ram-crash,.s-arch-mismatch,.s-incompatible-os,.s-violation,.s-anr,
-        .s-warning,.s-ui-lag,.s-perf-warning,.s-anr-risk,.s-gc-memory-leak-risk,.s-battery-drain,.s-render-stutter,
-        .s-risk,.s-missing,.s-freeze,.s-thermal-throttle-risk,.s-stable,.s-ok,.s-success,.s-profiled,.s-screen-ok,
-        .s-info,.s-done,.s-start,.s-queued,.s-testing,.s-busy,.s-skipped
-        { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:600; font-size:.74rem; white-space:nowrap; border:1px solid transparent; }
-        .s-crash,.s-error,.s-fail,.s-low-ram-crash,.s-arch-mismatch,.s-incompatible-os,.s-violation,.s-anr
-        { color:var(--bad); background:var(--bad-soft); border-color:var(--bad-line); }
-        .s-warning,.s-ui-lag,.s-perf-warning,.s-anr-risk,.s-gc-memory-leak-risk,.s-battery-drain,.s-render-stutter,.s-risk,.s-missing,.s-freeze
-        { color:var(--warn); background:var(--warn-soft); border-color:var(--warn-line); }
-        .s-thermal-throttle-risk { color:#c4320a; background:#fff6ed; border-color:#f9dbaf; }
-        .s-stable,.s-ok,.s-success,.s-profiled,.s-screen-ok { color:var(--ok); background:var(--ok-soft); border-color:var(--ok-line); }
-        .s-info,.s-done,.s-start,.s-queued { color:var(--info); background:var(--info-soft); border-color:var(--info-line); }
-        .s-testing,.s-busy { color:var(--info); background:#fff; border:1px dashed #84caff; }
-        .s-skipped { color:var(--muted); background:#f2f4f7; border-color:var(--line); }
-
-        .badge-src { font-size:.68rem; font-weight:700; letter-spacing:.03em; padding:3px 7px; border-radius:4px; white-space:nowrap; }
-        .badge-LIVE       { background:var(--accent-soft); color:var(--accent-ink); }
-        .badge-PREDICTION { background:#f2f4f7; color:var(--ink-2); }
-        .badge-SYSTEM     { background:#101828; color:#fff; }
-        .badge-POLICY     { background:var(--violet-soft); color:var(--violet); }
-
-        code.activity-tag {
-            font-family:var(--mono); font-size:.76rem; color:var(--ink-2); background:#f9fafb;
-            padding:2px 6px; border-radius:4px; border:1px solid var(--line); word-break:break-all;
-        }
-
-        .btn-trace {
-            font-size:.74rem; padding:3px 9px; border-radius:var(--radius-sm); font-weight:600;
-            background:#fff; border:1px solid var(--line); color:var(--ink-2); cursor:pointer; white-space:nowrap; margin-top:6px;
-        }
-        .btn-trace:hover { background:var(--bad-soft); border-color:var(--bad-line); color:var(--bad); }
-        .shot-thumb { height:110px; border-radius:6px; border:1px solid var(--line); margin-top:8px; display:block; }
-
-        /* ===== ACTIVITY LOG ===== */
-        .console-window {
-            height:200px; background:#0c111d; color:#cfd4dc; font-family:var(--mono); overflow-y:auto;
-            padding:12px 16px; font-size:.78rem; line-height:1.6; border-radius:0 0 var(--radius) var(--radius);
-        }
-
-        /* ===== DEVICES ===== */
-        .agent-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:8px; background:var(--faint); vertical-align:1px; }
-        .agent-dot.on   { background:#17b26a; box-shadow:0 0 0 3px rgba(23,178,106,.18); }
-        .agent-dot.warn { background:#f79009; box-shadow:0 0 0 3px rgba(247,144,9,.2); }
-        .agent-state { font-weight:600; font-size:.9rem; }
-        .device-chip {
-            display:flex; align-items:center; gap:8px; border-radius:8px; padding:8px 10px; font-size:.8rem; font-weight:600;
-            background:#f9fafb; color:var(--ink-2); border:1px solid var(--line); width:100%;
-        }
-        .device-chip::before { content:""; width:8px; height:8px; border-radius:50%; background:#17b26a; flex-shrink:0; }
-        .device-chip.pending { background:var(--warn-soft); color:var(--warn); border-color:var(--warn-line); }
-        .device-chip.pending::before { background:#f79009; }
-
-        /* ===== LIVE SCREEN ===== */
-        .live-badge {
-            font-size:.68rem; font-weight:700; letter-spacing:.05em; color:var(--bad); background:var(--bad-soft);
-            border:1px solid var(--bad-line); border-radius:999px; padding:2px 8px;
-        }
-        .live-badge::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:#f04438; margin-right:5px; vertical-align:1px; animation:pulse 1.4s infinite; }
+        /* phone card */
+        .pane { padding:18px; }
+        .status-row { display:flex; align-items:center; gap:10px; }
+        .agent-dot { width:8px; height:8px; border-radius:50%; background:var(--faint); display:inline-block; flex-shrink:0; }
+        .agent-dot.on { background:#22c55e; } .agent-dot.warn { background:#f59e0b; }
+        .agent-state { font-size:.88rem; font-weight:500; }
+        .device-chip { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:var(--r-sm); background:#fafafa; border:1px solid var(--line-2); font-size:.82rem; color:var(--ink-2); }
+        .device-chip::before { content:""; width:7px; height:7px; border-radius:50%; background:#22c55e; flex-shrink:0; }
+        .device-chip.pending { color:var(--warn); background:var(--warn-bg); border-color:transparent; }
+        .device-chip.pending::before { background:#f59e0b; }
+        .phone-frame { height:500px; max-width:240px; border-radius:26px; border:8px solid #111; background:#111; object-fit:contain; display:block; }
+        .phone-label { font-size:.76rem; color:var(--muted); margin-top:8px; text-align:center; }
+        .live-badge { font-size:.68rem; font-weight:600; color:var(--bad); display:inline-flex; align-items:center; gap:5px; }
+        .live-badge::before { content:""; width:6px; height:6px; border-radius:50%; background:#ef4444; animation:pulse 1.4s infinite; }
         @keyframes pulse { 50% { opacity:.25; } }
-        .phone-frame {
-            height:440px; max-width:220px; border-radius:22px; border:7px solid #0c111d; background:#0c111d;
-            object-fit:contain; box-shadow:0 8px 24px rgba(16,24,40,.18);
-        }
-        .phone-label { font-size:.76rem; color:var(--muted); margin-top:8px; font-weight:600; }
 
-        /* ===== ADMIN ===== */
+        .vp-pill { font-size:.74rem; font-weight:500; color:var(--muted); display:inline-flex; align-items:center; gap:6px; }
+        .vp-pill::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--faint); }
+        .vp-pill.starting::before { background:#3b82f6; animation:pulse 1.2s infinite; }
+        .vp-pill.ready::before { background:#22c55e; } .vp-pill.busy::before { background:#f59e0b; animation:pulse 1.2s infinite; }
+        .vp-pill.failed::before { background:#ef4444; }
+        .vp-wrap { display:flex; flex-direction:column; align-items:center; margin-top:16px; }
+        .vp-screen { cursor:pointer; user-select:none; touch-action:none; }
+        .vp-screen.landscape { height:auto; width:100%; max-width:100%; max-height:240px; }
+        .vp-keys { display:flex; gap:4px; margin-top:12px; }
+        .vp-keys button { width:40px; height:32px; border-radius:8px; border:0; background:transparent; color:var(--ink-2); font-size:1rem; }
+        .vp-keys button:hover { background:#f2f2f2; }
+        .vp-type { display:flex; gap:6px; margin-top:8px; width:100%; max-width:300px; }
+        .vp-boot { height:3px; border-radius:2px; background:var(--line-2); overflow:hidden; margin-top:14px; }
+        .vp-boot i { display:block; height:100%; width:35%; background:var(--ink); border-radius:2px; animation:vpslide 1.3s ease-in-out infinite; }
+        @keyframes vpslide { 0% { margin-left:-35%; } 100% { margin-left:100%; } }
+        .vp-error { color:var(--bad); }
+        .phone-empty { margin-top:16px; border:1px dashed var(--line); border-radius:var(--r); padding:28px 18px; text-align:center; }
+        .phone-empty .t { font-weight:500; margin-bottom:4px; }
+
+        /* results */
+        .stats { display:flex; gap:22px; font-size:.84rem; color:var(--muted); margin-left:auto; flex-wrap:wrap; }
+        .stats b { color:var(--ink); font-weight:600; margin-right:4px; }
+        .stats .k-bad b { color:var(--bad); } .stats .k-warn b { color:var(--warn); } .stats .k-ok b { color:var(--ok); }
+        .toolbar { display:flex; align-items:center; gap:10px; padding:10px 18px; border-bottom:1px solid var(--line-2); flex-wrap:wrap; }
+        .nav-pills.seg .nav-link { color:var(--muted); }
+        .nav-pills.seg .nav-link.active { background:#fff; color:var(--ink); }
+        .search-box { position:relative; margin-left:auto; width:240px; }
+        .search-box input { padding-left:30px; }
+        .search-box svg { position:absolute; left:10px; top:10px; color:var(--faint); }
+        .count-badge { font-size:.78rem; color:var(--faint); }
+        .log-box { height:620px; overflow-y:auto; }
+        #mainTable { margin:0; font-size:.85rem; }
+        #mainTable thead th { position:sticky; top:0; background:#fff; font-size:.74rem; font-weight:500; color:var(--faint); border-bottom:1px solid var(--line-2); padding:10px 18px; }
+        #mainTable td { padding:12px 18px; border-bottom:1px solid var(--line-2); vertical-align:top; border-top:0; }
+        #mainTable tbody tr:hover td { background:#fcfcfc; }
+        .src { font-size:.66rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); margin-bottom:2px; }
+        .src-POLICY { color:var(--violet); } .src-SYSTEM { color:var(--ink-2); }
+        .chk { font-weight:500; color:var(--ink); word-break:break-word; }
+        .dev { font-size:.76rem; color:var(--faint); margin-top:2px; }
+        .note { color:var(--ink-2); word-break:break-word; }
+        .empty-state { text-align:center; padding:110px 24px; color:var(--muted); }
+        .empty-state .ttl { font-weight:500; color:var(--ink); margin-bottom:4px; }
+
+        /* statuses: quiet text labels */
+        [class^="s-"], [class*=" s-"] { font-size:.8rem; font-weight:500; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
+        [class^="s-"]::before, [class*=" s-"]::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--faint); flex-shrink:0; }
+        .s-crash,.s-error,.s-fail,.s-low-ram-crash,.s-arch-mismatch,.s-incompatible-os,.s-violation,.s-anr { color:var(--bad); }
+        .s-crash::before,.s-error::before,.s-fail::before,.s-low-ram-crash::before,.s-arch-mismatch::before,.s-incompatible-os::before,.s-violation::before,.s-anr::before { background:#ef4444; }
+        .s-warning,.s-ui-lag,.s-perf-warning,.s-anr-risk,.s-gc-memory-leak-risk,.s-battery-drain,.s-render-stutter,.s-risk,.s-missing,.s-freeze,.s-thermal-throttle-risk { color:var(--warn); }
+        .s-warning::before,.s-ui-lag::before,.s-perf-warning::before,.s-anr-risk::before,.s-gc-memory-leak-risk::before,.s-battery-drain::before,.s-render-stutter::before,.s-risk::before,.s-missing::before,.s-freeze::before,.s-thermal-throttle-risk::before { background:#f59e0b; }
+        .s-stable,.s-ok,.s-success,.s-profiled,.s-screen-ok { color:var(--ok); }
+        .s-stable::before,.s-ok::before,.s-success::before,.s-profiled::before,.s-screen-ok::before { background:#22c55e; }
+        .s-info::before,.s-done::before,.s-start::before,.s-queued::before { background:#3b82f6; }
+        .s-testing::before,.s-busy::before { background:#3b82f6; animation:pulse 1.2s infinite; }
+
+        .btn-trace { margin-top:8px; font-size:.78rem; padding:0; border:0; background:none; color:var(--link); cursor:pointer; }
+        .btn-trace:hover { text-decoration:underline; }
+        .shot-thumb { height:120px; border-radius:8px; border:1px solid var(--line); margin-top:10px; display:block; }
+
+        /* server log */
+        details.log { margin-top:20px; }
+        details.log summary { cursor:pointer; color:var(--muted); font-size:.84rem; list-style:none; display:inline-flex; align-items:center; gap:6px; }
+        details.log summary::before { content:"›"; display:inline-block; transition:transform .15s; font-size:1rem; }
+        details.log[open] summary::before { transform:rotate(90deg); }
+        .console-window { margin-top:10px; height:200px; background:#fff; border:1px solid var(--line); border-radius:var(--r); color:var(--ink-2);
+                          font-family:var(--mono); font-size:.76rem; line-height:1.7; overflow-y:auto; padding:12px 16px; }
+
+        /* admin */
         #adminPanel { display:none; margin-bottom:20px; }
         #adminPanel.visible { display:block; }
-        .admin-tab-nav { border-bottom:1px solid var(--line-soft); }
-        .admin-tab-nav .nav-link { font-size:.84rem; font-weight:600; color:var(--muted); border:0; border-bottom:2px solid transparent; padding:10px 4px; margin-right:18px; background:none; border-radius:0; }
-        .admin-tab-nav .nav-link.active { color:var(--violet); border-bottom-color:var(--violet); background:none; }
-        .admin-table th, .run-history-table th { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; background:#f9fafb; }
-        .admin-table td, .run-history-table td { font-size:.84rem; vertical-align:middle; }
-        .run-id-chip { font-family:var(--mono); font-size:.76rem; background:#f2f4f7; border:1px solid var(--line); border-radius:4px; padding:1px 6px; }
-        .stat-pill { display:inline-block; border-radius:999px; padding:1px 8px; font-size:.72rem; font-weight:700; white-space:nowrap; }
-        .pill-crash  { background:var(--bad-soft);  color:var(--bad); }
-        .pill-risk   { background:var(--warn-soft); color:var(--warn); }
-        .pill-stable { background:var(--ok-soft);   color:var(--ok); }
-        .pill-run    { background:var(--info-soft); color:var(--info); }
-        .status-running { color:var(--info); font-weight:600; }
-        .status-done    { color:var(--ok); font-weight:600; }
+        .admin-tab-nav { padding:0 18px; border-bottom:1px solid var(--line-2); }
+        .admin-tab-nav .nav-link { font-size:.86rem; font-weight:500; color:var(--muted); border:0; border-bottom:2px solid transparent; border-radius:0; padding:12px 2px; margin-right:20px; background:none; }
+        .admin-tab-nav .nav-link.active { color:var(--ink); border-bottom-color:var(--ink); background:none; }
+        .admin-table th, .run-history-table th { font-size:.74rem; font-weight:500; color:var(--faint); background:#fff; border-bottom:1px solid var(--line-2); }
+        .admin-table td, .run-history-table td { font-size:.84rem; vertical-align:middle; border-color:var(--line-2); }
+        .admin-table .trials-badge { font-weight:600; color:var(--ok); } .admin-table .trials-badge.warn { color:var(--warn); } .admin-table .trials-badge.empty { color:var(--bad); }
+        .run-id-chip { font-family:var(--mono); font-size:.76rem; color:var(--ink-2); }
+        .stat-pill { font-weight:600; font-size:.8rem; }
+        .pill-crash { color:var(--bad); } .pill-risk { color:var(--warn); } .pill-stable { color:var(--ok); } .pill-run { color:var(--ink-2); }
+        .status-running { color:var(--info); } .status-done { color:var(--ok); }
+        .btn-light-outline { background:#fff; border:1px solid var(--line); color:var(--ink-2); border-radius:6px; }
+        .field-label { display:block; font-size:.8rem; font-weight:500; color:var(--ink-2); margin-bottom:6px; }
 
-        /* ===== CRASH MODAL ===== */
-        #crashModal { display:none; position:fixed; inset:0; z-index:10000; background:rgba(12,17,29,.6); align-items:center; justify-content:center; }
+        /* crash modal */
+        #crashModal { display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.4); align-items:center; justify-content:center; }
         #crashModal.open { display:flex; }
-        .crash-modal-box { background:#fff; border-radius:14px; width:92%; max-width:860px; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 24px 64px rgba(0,0,0,.3); }
-        .crash-modal-header { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
-        .crash-modal-header h6 { margin:0; font-weight:700; color:var(--ink); font-size:.95rem; }
+        .crash-modal-box { background:#fff; border-radius:16px; width:92%; max-width:860px; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,.2); }
+        .crash-modal-header { padding:16px 20px; border-bottom:1px solid var(--line-2); display:flex; align-items:center; justify-content:space-between; }
+        .crash-modal-header h6 { margin:0; font-weight:600; }
         .crash-modal-body { flex:1; overflow-y:auto; padding:20px; }
         .crash-modal-meta { font-size:.82rem; color:var(--muted); margin-bottom:12px; }
-        .crash-modal-meta strong { color:var(--ink); }
-        .crash-trace-pre { background:#0c111d; color:#e4e7ec; font-family:var(--mono); font-size:.76rem; border-radius:8px; padding:16px; white-space:pre-wrap; word-break:break-all; overflow-wrap:anywhere; max-height:440px; overflow-y:auto; border:none; }
-        .trace-fatal { color:#fda29b; font-weight:700; }
-        .trace-caused { color:#fec84b; }
-        .trace-app { color:#75e0a7; }
-        .trace-framework { color:#84caff; }
-        .btn-close-modal { background:none; border:none; font-size:1.1rem; cursor:pointer; color:var(--muted); line-height:1; }
-        .btn-close-modal:hover { color:var(--ink); }
-
-        /* ===== VIRTUAL PHONE ===== */
-        .vp-pill { font-size:.68rem; font-weight:700; letter-spacing:.04em; border-radius:999px; padding:2px 8px;
-                   border:1px solid var(--line); color:var(--muted); background:#f2f4f7; text-transform:uppercase; }
-        .vp-pill.starting { color:var(--info); background:var(--info-soft); border-color:var(--info-line); }
-        .vp-pill.ready    { color:var(--ok); background:var(--ok-soft); border-color:var(--ok-line); }
-        .vp-pill.busy     { color:var(--warn); background:var(--warn-soft); border-color:var(--warn-line); }
-        .vp-pill.failed   { color:var(--bad); background:var(--bad-soft); border-color:var(--bad-line); }
-        .vp-wrap { display:flex; flex-direction:column; align-items:center; margin-top:14px; }
-        .vp-screen { height:520px; max-width:300px; cursor:pointer; user-select:none; touch-action:none; }
-        .vp-screen.landscape { height:auto; width:100%; max-width:100%; max-height:300px; }
-        .vp-keys { display:flex; gap:6px; margin-top:12px; }
-        .vp-keys button { width:44px; height:34px; border-radius:8px; border:1px solid var(--line); background:#fff;
-                          color:var(--ink-2); font-size:1rem; line-height:1; }
-        .vp-keys button:hover { background:#f9fafb; color:var(--ink); }
-        .vp-boot { width:100%; height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; margin-top:12px; }
-        .vp-boot i { display:block; height:100%; width:40%; background:var(--accent); border-radius:3px;
-                     animation:vpslide 1.4s ease-in-out infinite; }
-        @keyframes vpslide { 0% { margin-left:-40%; } 100% { margin-left:100%; } }
-        .vp-error { color:var(--bad); }
-
-        @media (min-width:1200px) { .side-col { position:sticky; top:76px; align-self:flex-start; } }
+        .crash-modal-meta strong { color:var(--ink); font-weight:500; }
+        .crash-trace-pre { background:#fafafa; border:1px solid var(--line); color:var(--ink-2); font-family:var(--mono); font-size:.76rem; border-radius:10px; padding:16px; white-space:pre-wrap; word-break:break-all; max-height:440px; overflow-y:auto; }
+        .trace-fatal { color:var(--bad); font-weight:600; } .trace-caused { color:var(--warn); } .trace-app { color:var(--ok); } .trace-framework { color:var(--faint); }
+        .btn-close-modal { background:none; border:none; font-size:1.1rem; cursor:pointer; color:var(--muted); }
     </style>
 </head>
 <body>
 
-<!-- LOGIN -->
 <div id="loginOverlay">
     <div class="login-box">
-        <div class="login-brand"><span class="brand-mark">QA</span><span class="brand-name">QA Automation Suite</span></div>
+        <span class="logo"><i></i>QA Suite</span>
         <h2>Sign in</h2>
-        <p class="sub">Use your Hrango credentials to continue.</p>
-        <label for="loginUser">Username or email</label>
-        <input type="text"     id="loginUser" placeholder="name@company.com" autocomplete="username">
+        <p class="sub">Use your Hrango account.</p>
+        <label for="loginUser">Email or username</label>
+        <input type="text" id="loginUser" autocomplete="username">
         <label for="loginPass">Password</label>
-        <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password">
-        <button class="btn-login" onclick="doLogin()">Sign in</button>
+        <input type="password" id="loginPass" autocomplete="current-password">
+        <button class="btn-login" onclick="doLogin()">Continue</button>
         <div id="loginError"></div>
     </div>
 </div>
 
-<!-- CRASH DETAIL MODAL -->
 <div id="crashModal">
     <div class="crash-modal-box">
         <div class="crash-modal-header">
-            <h6 id="modalTitle">Crash / error detail</h6>
+            <h6 id="modalTitle">Error detail</h6>
             <button class="btn-close-modal" onclick="closeCrashModal()" aria-label="Close">✕</button>
         </div>
         <div class="crash-modal-body">
@@ -308,87 +244,72 @@
     </div>
 </div>
 
-<!-- MAIN APP -->
 <div id="mainApp" class="hidden">
-
     <header class="topbar">
-        <span class="brand-mark">QA</span>
-        <span class="brand-name">QA Automation Suite</span><span class="brand-sub">v3.2</span>
+        <span class="logo"><i></i>QA Suite</span>
         <span class="spacer"></span>
-        <span id="barTrials" class="trials-badge">— / — trials today</span>
-        <span id="barAdmin" class="admin-badge" style="display:none">ADMIN</span>
-        <button id="adminToggleBtn" class="btn-topbar" style="display:none" onclick="toggleAdminPanel()">Admin panel</button>
-        <span class="user"><span class="avatar" id="barAvatar">?</span><span class="username" id="barUsername">—</span></span>
-        <button class="btn-topbar" onclick="doLogout()">Log out</button>
+        <span id="barTrials" class="trials-badge"></span>
+        <span id="barAdmin" class="admin-badge" style="display:none">Admin</span>
+        <button id="adminToggleBtn" class="b b-sm b-ghost" style="display:none" onclick="toggleAdminPanel()">Admin panel</button>
+        <span class="divider"></span>
+        <span class="user"><span class="avatar" id="barAvatar">?</span><span id="barUsername">—</span></span>
+        <button class="b b-sm b-ghost" onclick="doLogout()">Log out</button>
     </header>
 
     <main class="page">
-        <div class="page-head">
-            <div>
-                <h1>Test run</h1>
-                <div class="sub">Upload an APK, watch it being tested on your phone, then read the pass/fail report.
-                    <span id="runChip" class="run-chip ms-2" style="display:none"></span></div>
-            </div>
-            <div class="d-flex gap-2">
-                <button id="reportBtn" onclick="openReport()" class="btn btn-primary btn-sm px-3" disabled>View report</button>
-                <button id="downloadBtn" onclick="downloadReport()" class="btn btn-light-outline btn-sm px-3" disabled>Download JSON</button>
-                <button onclick="location.reload()" class="btn btn-light-outline btn-sm px-3" title="Reload the page">Refresh</button>
-            </div>
+        <div class="head">
+            <h1>Test an app</h1>
+            <span id="runChip" class="run-chip" style="display:none"></span>
+            <span class="spacer" style="flex:1"></span>
+            <button id="downloadBtn" onclick="downloadReport()" class="b b-sm" disabled>JSON</button>
+            <button id="reportBtn" onclick="openReport()" class="b b-sm" disabled>Open report</button>
         </div>
 
-        <!-- ADMIN PANEL -->
-        <div id="adminPanel" class="panel">
-            <div class="panel-head">
-                <span class="panel-title" style="color:var(--violet)">Admin panel</span>
-                <button class="btn btn-light-outline btn-sm ms-auto" onclick="refreshAdminPanel()">Reload</button>
+        <!-- ADMIN -->
+        <div id="adminPanel" class="card-x">
+            <div class="card-head">
+                <span class="card-title">Admin</span>
+                <button class="b b-sm b-ghost ms-auto" onclick="refreshAdminPanel()">Reload</button>
             </div>
-            <ul class="nav admin-tab-nav px-3" id="adminTabs">
+            <ul class="nav admin-tab-nav" id="adminTabs">
                 <li class="nav-item"><button class="nav-link active" onclick="switchAdminTab('users',this)">Users</button></li>
                 <li class="nav-item"><button class="nav-link" onclick="switchAdminTab('history',this)">Run history</button></li>
             </ul>
-
-            <div id="adminTab-users" class="panel-body">
-                <div class="row g-3 mb-3">
-                    <div class="col-md-5">
-                        <label class="field-label">Set daily limit</label>
-                        <div class="input-group input-group-sm">
-                            <input type="text"   id="adminLimitUser"  class="form-control" placeholder="username">
-                            <input type="number" id="adminLimitValue" class="form-control" placeholder="limit" min="0" style="max-width:90px">
-                            <button class="btn btn-primary" onclick="adminSetLimit()">Set</button>
+            <div id="adminTab-users" class="pane">
+                <div class="d-flex gap-4 flex-wrap mb-3">
+                    <div>
+                        <label class="field-label">Daily limit</label>
+                        <div class="d-flex gap-2">
+                            <input type="text" id="adminLimitUser" class="form-control" placeholder="username" style="width:200px">
+                            <input type="number" id="adminLimitValue" class="form-control" placeholder="runs" min="0" style="width:80px">
+                            <button class="b" onclick="adminSetLimit()">Set</button>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div>
                         <label class="field-label">Reset today's usage</label>
-                        <div class="input-group input-group-sm">
-                            <input type="text" id="adminResetUser" class="form-control" placeholder="username">
-                            <button class="btn btn-light-outline" onclick="adminResetUsage()">Reset</button>
+                        <div class="d-flex gap-2">
+                            <input type="text" id="adminResetUser" class="form-control" placeholder="username" style="width:200px">
+                            <button class="b" onclick="adminResetUsage()">Reset</button>
                         </div>
                     </div>
                 </div>
                 <div style="overflow-x:auto">
-                    <table class="table table-hover admin-table mb-0" id="adminUsersTable">
-                        <thead><tr><th>Username</th><th>Role</th><th>Used today</th><th>Daily limit</th><th>Remaining</th></tr></thead>
+                    <table class="table admin-table mb-0" id="adminUsersTable">
+                        <thead><tr><th>User</th><th>Role</th><th>Used today</th><th>Daily limit</th><th>Left</th></tr></thead>
                         <tbody id="adminUsersBody"></tbody>
                     </table>
                 </div>
             </div>
-
-            <div id="adminTab-history" class="panel-body" style="display:none">
-                <div class="d-flex gap-2 mb-3 align-items-end flex-wrap">
-                    <div style="min-width:280px">
-                        <label class="field-label">Filter by username</label>
-                        <div class="input-group input-group-sm">
-                            <input type="text" id="historyUserFilter" class="form-control" placeholder="all users">
-                            <button class="btn btn-light-outline" onclick="refreshRunHistory()">Filter</button>
-                        </div>
-                    </div>
-                    <button class="btn btn-light-outline btn-sm" onclick="refreshRunHistory()">Reload</button>
+            <div id="adminTab-history" class="pane" style="display:none">
+                <div class="d-flex gap-2 mb-3">
+                    <input type="text" id="historyUserFilter" class="form-control" placeholder="Filter by user" style="width:240px">
+                    <button class="b" onclick="refreshRunHistory()">Filter</button>
                 </div>
                 <div style="overflow-x:auto; max-height:440px; overflow-y:auto">
-                    <table class="table table-hover run-history-table mb-0">
+                    <table class="table run-history-table mb-0">
                         <thead class="sticky-top"><tr>
-                            <th>Run ID</th><th>User</th><th>APK file</th><th>Package</th><th>Activities</th>
-                            <th>Crashes</th><th>Risks</th><th>Stable</th><th>Status</th><th>Date (UTC)</th><th>Actions</th>
+                            <th>Run</th><th>User</th><th>APK</th><th>Package</th><th>Screens</th>
+                            <th>Crashes</th><th>Risks</th><th>Stable</th><th>Status</th><th>Date (UTC)</th><th></th>
                         </tr></thead>
                         <tbody id="runHistoryBody"></tbody>
                     </table>
@@ -396,153 +317,130 @@
             </div>
         </div>
 
-        <div class="row g-4">
-            <!-- LEFT: start a run, devices, live screen -->
-            <div class="col-xl-4 col-xxl-3 side-col">
-                <div class="panel">
-                    <div class="panel-head"><span class="panel-title">New test run</span></div>
-                    <form id="uploadForm" class="panel-body">
-                        <div class="mb-3">
-                            <label class="field-label" for="apkInput">App to test (.apk)</label>
-                            <input type="file" name="apk" class="form-control" required id="apkInput" accept=".apk,application/vnd.android.package-archive">
-                            <div class="field-hint mt-1">Single APK files only. App bundles (.aab, .xapk) are refused.</div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="field-label" for="depthSelect">Test depth on the phone</label>
-                            <select name="depth" class="form-select" id="depthSelect">
-                                <option value="quick">Quick — start, rotate, resume, open each screen (~2 min)</option>
-                                <option value="standard" selected>Standard — also taps through the app, 40 taps (~5 min)</option>
-                                <option value="deep">Deep — taps through the app, 120 taps (~12 min)</option>
-                            </select>
-                        </div>
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" name="manual_setup" value="1" id="manualSetup">
-                            <label class="form-check-label field-hint" for="manualSetup" style="color:var(--ink-2)">App needs sign-in — give me 60 s on the phone first</label>
-                        </div>
-                        <button type="submit" id="submitBtn" class="btn btn-primary w-100 py-2">Start test run</button>
-                    </form>
+        <!-- UPLOAD -->
+        <div class="card-x">
+            <form id="uploadForm" novalidate>
+                <label class="drop" id="dropZone">
+                    <input type="file" name="apk" id="apkInput" accept=".apk,application/vnd.android.package-archive">
+                    <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg></span>
+                    <span class="txt" id="dropText"><b>Choose an APK</b> or drop it here</span>
+                </label>
+                <div class="seg" title="How much to test on the phone">
+                    <input type="radio" name="depth" value="quick" id="d-quick"><label for="d-quick" title="Start, rotate, resume, open each screen (~2 min)">Quick</label>
+                    <input type="radio" name="depth" value="standard" id="d-standard" checked><label for="d-standard" title="Also taps through the app, 40 taps (~5 min)">Standard</label>
+                    <input type="radio" name="depth" value="deep" id="d-deep"><label for="d-deep" title="Taps through the app, 120 taps (~12 min)">Deep</label>
                 </div>
-
-                <div class="panel">
-                    <div class="panel-head">
-                        <span class="panel-title">Test devices</span>
-                        <button class="btn btn-light-outline btn-sm ms-auto" onclick="downloadAgent()">Download QA Agent</button>
-                    </div>
-                    <div class="panel-body">
-                        <div class="agent-state"><span class="agent-dot" id="agentDot"></span><span id="agentStateText">Checking for your QA Agent…</span></div>
-                        <div id="agentDevices" class="d-flex flex-column gap-2 mt-3"></div>
-                        <div id="agentHelp" class="field-hint mt-2"></div>
-                    </div>
+                <button type="submit" id="submitBtn" class="b b-primary">Start test run</button>
+            </form>
+            <div class="upload-extra">
+                <div class="form-check m-0">
+                    <input class="form-check-input" type="checkbox" name="manual_setup" value="1" id="manualSetup" form="uploadForm">
+                    <label class="form-check-label" for="manualSetup">App needs sign-in — give me 60 s on the phone first</label>
                 </div>
-
-                <div class="panel" id="vphoneCard" style="display:none">
-                    <div class="panel-head">
-                        <span class="panel-title">Virtual phone</span>
-                        <span class="vp-pill" id="vpPill">Off</span>
-                        <button class="btn btn-primary btn-sm ms-auto" id="vpStartBtn" onclick="vphoneStart()">Start</button>
-                        <button class="btn btn-light-outline btn-sm ms-auto" id="vpStopBtn" style="display:none" onclick="vphoneStop()">Stop</button>
-                    </div>
-                    <div class="panel-body">
-                        <div class="field-hint" id="vpNote">A fresh Android phone that runs on the QA server and is used right here in your browser. Nothing to install.</div>
-                        <div class="vp-boot" id="vpBoot" style="display:none"><i></i></div>
-                        <div class="vp-wrap" id="vpScreenWrap" style="display:none">
-                            <img id="vpScreen" class="phone-frame vp-screen" draggable="false" alt="Virtual phone screen">
-                            <div class="vp-keys">
-                                <button onclick="vphoneKey('back')" title="Back">&#9665;</button>
-                                <button onclick="vphoneKey('home')" title="Home">&#9675;</button>
-                                <button onclick="vphoneKey('recents')" title="Recent apps">&#9634;</button>
-                                <button onclick="vphoneInput({type:'rotate'})" title="Rotate">&#10227;</button>
-                            </div>
-                            <div class="input-group input-group-sm mt-2" style="max-width:320px">
-                                <input id="vpText" class="form-control" placeholder="Type on the phone…" maxlength="200"
-                                       onkeydown="if(event.key==='Enter'){event.preventDefault();vphoneType();}">
-                                <button class="btn btn-light-outline" onclick="vphoneType()">Type</button>
-                                <button class="btn btn-light-outline" onclick="vphoneKey('delete')" title="Delete one character">&#9003;</button>
-                            </div>
-                            <div class="field-hint mt-2 text-center">Click to tap · drag to swipe · hold to long-press · scroll with the mouse wheel</div>
-                        </div>
-                        <button id="vpInstallBtn" class="btn btn-light-outline btn-sm mt-3" style="display:none" onclick="vphoneInstall()">Set up virtual phones on this server</button>
-                    </div>
-                </div>
-
-                <div class="panel" id="liveCard" style="display:none">
-                    <div class="panel-head">
-                        <span class="panel-title">Live screen</span>
-                        <span class="live-badge" id="liveBadge">LIVE</span>
-                    </div>
-                    <div class="panel-body">
-                        <div class="field-hint mb-3" id="liveNote">What the phone shows right now, about once a second.</div>
-                        <div id="liveScreens" class="d-flex flex-wrap gap-3 justify-content-center"></div>
-                    </div>
-                </div>
+                <span class="small-note ms-auto" id="depthHint">~5 min · taps through the app (40 taps)</span>
             </div>
+        </div>
 
-            <!-- RIGHT: summary, results, activity log -->
-            <div class="col-xl-8 col-xxl-9">
-                <div class="row g-3 mb-4">
-                    <div class="col-6 col-lg-3"><div class="kpi">
-                        <div class="label"><i style="background:var(--accent)"></i>Devices tested</div>
-                        <h3 id="stat-live">0</h3><div class="hint">Real phones in this run</div></div></div>
-                    <div class="col-6 col-lg-3"><div class="kpi">
-                        <div class="label"><i style="background:#f04438"></i>Failures</div>
-                        <h3 id="stat-crashes">0</h3><div class="hint">Crashes, errors, violations</div></div></div>
-                    <div class="col-6 col-lg-3"><div class="kpi">
-                        <div class="label"><i style="background:#f79009"></i>Risks &amp; warnings</div>
-                        <h3 id="stat-risks">0</h3><div class="hint">Worth a manual look</div></div></div>
-                    <div class="col-6 col-lg-3"><div class="kpi">
-                        <div class="label"><i style="background:#17b26a"></i>Passed</div>
-                        <h3 id="stat-stable">0</h3><div class="hint">Checks and phone models OK</div></div></div>
+        <div class="layout">
+            <!-- PHONE -->
+            <aside class="side">
+                <div class="card-x">
+                    <div class="card-head">
+                        <span class="card-title">Phone</span>
+                        <div class="seg ms-auto" id="phoneTabs">
+                            <button type="button" id="tabVirtual" onclick="selectPhoneTab('virtual', true)">Virtual</button>
+                            <button type="button" id="tabDevices" onclick="selectPhoneTab('devices', true)">My devices</button>
+                        </div>
+                    </div>
+
+                    <div class="pane" id="paneVirtual">
+                        <div id="vphoneCard">
+                            <div class="status-row">
+                                <span class="vp-pill" id="vpPill">Off</span>
+                                <button class="b b-sm b-primary ms-auto" id="vpStartBtn" onclick="vphoneStart()">Start</button>
+                                <button class="b b-sm ms-auto" id="vpStopBtn" style="display:none" onclick="vphoneStop()">Stop</button>
+                            </div>
+                            <div class="small-note mt-2" id="vpNote">A fresh Android phone in your browser. Nothing to install.</div>
+                            <div class="vp-boot" id="vpBoot" style="display:none"><i></i></div>
+                            <div class="vp-wrap" id="vpScreenWrap" style="display:none">
+                                <img id="vpScreen" class="phone-frame vp-screen" draggable="false" aria-label="Virtual phone screen">
+                                <div class="vp-keys">
+                                    <button onclick="vphoneKey('back')" title="Back">&#9665;</button>
+                                    <button onclick="vphoneKey('home')" title="Home">&#9675;</button>
+                                    <button onclick="vphoneKey('recents')" title="Recent apps">&#9634;</button>
+                                    <button onclick="vphoneInput({type:'rotate'})" title="Rotate">&#10227;</button>
+                                </div>
+                                <div class="vp-type">
+                                    <input id="vpText" class="form-control" placeholder="Type on the phone" maxlength="200"
+                                           onkeydown="if(event.key==='Enter'){event.preventDefault();vphoneType();}">
+                                    <button class="b" onclick="vphoneKey('delete')" title="Delete">&#9003;</button>
+                                </div>
+                                <div class="small-note mt-2 text-center">Click to tap · drag to swipe · wheel to scroll</div>
+                            </div>
+                            <button id="vpInstallBtn" class="b b-sm mt-3" style="display:none" onclick="vphoneInstall()">Set up virtual phones</button>
+                        </div>
+                    </div>
+
+                    <div class="pane" id="paneDevices" style="display:none">
+                        <div class="status-row"><span class="agent-dot" id="agentDot"></span><span class="agent-state" id="agentStateText">Checking…</span></div>
+                        <div id="agentDevices" class="d-flex flex-column gap-2 mt-3"></div>
+                        <div id="agentHelp" class="small-note mt-2"></div>
+                        <button class="b b-sm mt-3" onclick="downloadAgent()">Download QA Agent</button>
+                        <div id="liveCard" style="display:none" class="mt-4">
+                            <div class="status-row mb-3"><span class="card-title" style="font-size:.86rem">Live screen</span><span class="live-badge" id="liveBadge">LIVE</span></div>
+                            <div class="small-note mb-3" id="liveNote">What the phone shows right now.</div>
+                            <div id="liveScreens" class="d-flex flex-wrap gap-3 justify-content-center"></div>
+                        </div>
+                    </div>
                 </div>
+            </aside>
 
-                <div class="panel">
-                    <div class="panel-head">
-                        <span class="panel-title">Results</span>
-                        <span class="count-badge ms-auto" id="totalLogs">0 entries</span>
+            <!-- RESULTS -->
+            <section>
+                <div class="card-x">
+                    <div class="card-head">
+                        <span class="card-title">Results</span>
+                        <div class="stats">
+                            <div><b id="stat-live">0</b><span data-one="device" data-many="devices">devices</span></div>
+                            <div class="k-bad"><b id="stat-crashes">0</b><span data-one="failure" data-many="failures">failures</span></div>
+                            <div class="k-warn"><b id="stat-risks">0</b><span data-one="warning" data-many="warnings">warnings</span></div>
+                            <div class="k-ok"><b id="stat-stable">0</b><span>passed</span></div>
+                        </div>
                     </div>
                     <div class="toolbar">
                         <ul class="nav nav-pills seg">
                             <li class="nav-item"><button class="nav-link active" onclick="filterLogs('ALL')">All</button></li>
-                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('CRASH')"><span class="dot" style="background:#f04438"></span>Failures</button></li>
-                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('ANR')"><span class="dot" style="background:#ef6820"></span>ANR</button></li>
-                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('THERMAL')"><span class="dot" style="background:#ef6820"></span>Thermal</button></li>
-                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('WARN')"><span class="dot" style="background:#f79009"></span>Warnings</button></li>
-                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('LIVE')"><span class="dot" style="background:var(--accent)"></span>On device</button></li>
-                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('POLICY')"><span class="dot" style="background:var(--violet)"></span>Policy</button></li>
-                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('STABLE')"><span class="dot" style="background:#17b26a"></span>Passed</button></li>
+                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('CRASH')">Failures</button></li>
+                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('WARN')">Warnings</button></li>
+                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('STABLE')">Passed</button></li>
+                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('LIVE')">On device</button></li>
+                            <li class="nav-item"><button class="nav-link" onclick="filterLogs('POLICY')">Policy</button></li>
                         </ul>
+                        <span class="count-badge" id="totalLogs">0 entries</span>
                         <div class="search-box">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                            <input type="text" id="logSearch" class="form-control" placeholder="Search device, screen, status, note…" onkeyup="searchTable()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <input type="text" id="logSearch" class="form-control" placeholder="Search" onkeyup="searchTable()">
                         </div>
                     </div>
                     <div class="log-box">
-                        <table class="table align-middle mb-0" id="mainTable">
-                            <thead class="sticky-top">
-                                <tr>
-                                    <th width="8%">Source</th>
-                                    <th width="18%">Device</th>
-                                    <th width="15%">Check / screen</th>
-                                    <th width="13%">Status</th>
-                                    <th>Observations</th>
-                                </tr>
-                            </thead>
+                        <table class="table mb-0" id="mainTable">
+                            <thead><tr><th style="width:30%">Check</th><th style="width:16%">Result</th><th>Details</th></tr></thead>
                             <tbody id="logTable"></tbody>
                         </table>
                         <div class="empty-state" id="emptyState">
                             <div class="ttl">No results yet</div>
-                            <div>Start a test run on the left. Results appear here as the phone works through the app.</div>
+                            <div>Choose an APK above and start a test run.</div>
                         </div>
                     </div>
                 </div>
-
-                <div class="panel">
-                    <div class="panel-head"><span class="panel-title">Activity log</span><span class="panel-sub ms-auto">Server messages for your run</span></div>
-                    <div class="console-window" id="consoleWindow">> System ready. Waiting for an APK upload…</div>
-                </div>
-            </div>
+                <details class="log">
+                    <summary>Server log</summary>
+                    <div class="console-window" id="consoleWindow">Ready.</div>
+                </details>
+            </section>
         </div>
     </main>
-</div><!-- /mainApp -->
+</div>
 
 <!-- ===================================================== -->
 <!-- JAVASCRIPT                                            -->
@@ -654,10 +552,9 @@ function renderAgentStatus(data) {
     agentReadyDevices = ready;
     dot.className = "agent-dot";
     if (agents.length === 0) {
-        text.textContent = "QA Agent not connected";
-        help.textContent = "Tests run on a phone attached to your own computer. Download the QA Agent, unzip it, " +
-                           "run start_agent.bat (Mac/Linux: start_agent.sh) and plug in a phone with USB debugging on. " +
-                           "No phone? Start the virtual phone below — nothing to install.";
+        text.textContent = "No QA Agent connected";
+        help.textContent = "To test on your own phone: download the QA Agent, run it, and plug in the phone " +
+                           "with USB debugging on. No phone? Use the Virtual tab.";
     } else {
         const hosts = [...new Set(agents.map(a => a.hostname || "your PC"))].join(", ");
         if (ready > 0) {
@@ -668,8 +565,7 @@ function renderAgentStatus(data) {
         } else {
             dot.classList.add("warn");
             text.textContent = `Agent on ${hosts} connected — no phone ready`;
-            help.textContent = "Plug a phone into that computer and enable USB debugging (Settings › Developer options), " +
-                               "or restart the agent with --virtual to use its built-in virtual phone.";
+            help.textContent = "Plug a phone into that computer with USB debugging on (Settings › Developer options).";
         }
     }
 }
@@ -689,7 +585,7 @@ async function downloadAgent() {
 
 function updateTrialsBadge(used, limit) {
     const badge = document.getElementById("barTrials");
-    badge.textContent = `${used} / ${limit} trials today`;
+    badge.textContent = `${used} of ${limit} runs today`;
     badge.className   = "trials-badge";
     const left = limit - used;
     if      (left === 0) badge.classList.add("empty");
@@ -1003,6 +899,7 @@ socket.on("update", data => {
     }
 
     stats.count++;
+    refreshStatLabels();
     document.getElementById("emptyState").style.display = "none";
     document.getElementById("totalLogs").innerText = `${stats.count} entries`;
 
@@ -1013,7 +910,7 @@ socket.on("update", data => {
     row.dataset.rawStatus = data.status;
 
     // Build the observation cell — stacktrace opens in modal instead of inline collapse
-    let observationCell = `<div class="small text-dark">${escHtml(data.note || "")}</div>`;
+    let observationCell = `<div class="note">${escHtml(data.note || "")}</div>`;
     if (data.screenshot && data.run_id && /^[a-f0-9]{12}\.(jpg|png)$/.test(data.screenshot)) {
         const shotUrl = `/shot/${encodeURIComponent(data.run_id)}/${data.screenshot}?token=${encodeURIComponent(getToken())}`;
         observationCell += `<a href="${shotUrl}" target="_blank" title="Open screenshot"><img class="shot-thumb" loading="lazy" src="${shotUrl}"></a>`;
@@ -1022,18 +919,20 @@ socket.on("update", data => {
         const traceId = "tr_" + Math.random().toString(36).slice(2);
         // Store trace data on window for modal access
         window[traceId] = { stacktrace: data.stacktrace, meta: { device: data.device, activity, status: data.status } };
-        const btnLabel = hasCrash ? "View full error" : "View trace";
+        const btnLabel = hasCrash ? "View error →" : "View trace →";
         observationCell += `
             <button class="btn-trace" onclick="openCrashModal('${escHtml(data.status)} — ${escHtml(activity)}', window['${traceId}'].stacktrace, window['${traceId}'].meta)">
                 ${btnLabel}
             </button>`;
     }
 
+    const srcLabel = ({LIVE:"On device", PREDICTION:"Forecast", POLICY:"Policy", SYSTEM:"System"})[data.type] || data.type;
+    const shownStatus = humanize((data.status || "").replace(/^[^A-Za-z0-9]+/, "").trim() || data.status);
+    const device = data.device && !["ALL", "POLICY_ENGINE"].includes(data.device) ? data.device : "";
     row.innerHTML = `
-        <td><span class="badge-src badge-${data.type}">${({LIVE:"DEVICE",PREDICTION:"FORECAST"})[data.type] || data.type}</span></td>
-        <td><span class="fw-semibold">${escHtml(data.device || "")}</span></td>
-        <td><code class="activity-tag">${escHtml(activity)}</code></td>
-        <td><span class="${cssClass}">${escHtml(data.status)}</span></td>
+        <td><div class="src src-${data.type}">${escHtml(srcLabel)}</div>
+            <div class="chk">${escHtml(humanize(activity))}</div>${device ? `<div class="dev">${escHtml(device)}</div>` : ""}</td>
+        <td><span class="${cssClass}">${escHtml(shownStatus)}</span></td>
         <td>${observationCell}</td>
     `;
     document.getElementById("logTable").prepend(row);
@@ -1091,6 +990,7 @@ function showLive(runId, device, label, ts) {
         card.dataset.run = runId;
     }
     card.style.display = "";
+    if (phoneTab !== "devices" && vp.state !== "ready") selectPhoneTab("devices");
     document.getElementById("liveBadge").style.display = "";
     document.getElementById("liveNote").textContent = "What the phone shows right now, about once a second.";
     const url = `/live/${runId}/frame?device=${encodeURIComponent(device)}&token=${encodeURIComponent(getToken())}&t=${ts}`;
@@ -1124,6 +1024,47 @@ function showRunChip(apkName) {
 }
 
 // ============================================================
+// PHONE CARD TABS + UPLOAD DROP ZONE
+// ============================================================
+let phoneTab = null, phoneTabChosen = false;
+function selectPhoneTab(tab, byUser) {
+    phoneTab = tab;
+    if (byUser) phoneTabChosen = true;
+    document.getElementById("paneVirtual").style.display = tab === "virtual" ? "" : "none";
+    document.getElementById("paneDevices").style.display = tab === "devices" ? "" : "none";
+    document.getElementById("tabVirtual").classList.toggle("active", tab === "virtual");
+    document.getElementById("tabDevices").classList.toggle("active", tab === "devices");
+}
+selectPhoneTab("virtual");
+
+const DEPTH_HINTS = { quick: "~2 min · start, rotate, resume, open each screen",
+                      standard: "~5 min · taps through the app (40 taps)",
+                      deep: "~12 min · taps through the app (120 taps)" };
+document.querySelectorAll('input[name="depth"]').forEach(r => r.addEventListener("change", () => {
+    document.getElementById("depthHint").textContent = DEPTH_HINTS[r.value] || "";
+}));
+(() => {
+    const zone = document.getElementById("dropZone"), input = document.getElementById("apkInput");
+    const show = () => {
+        const f = input.files[0];
+        zone.classList.toggle("has-file", !!f);
+        zone.classList.remove("invalid");
+        document.getElementById("dropText").innerHTML = f
+            ? `<b>${escHtml(f.name)}</b> · ${f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + " KB"
+                                                       : (f.size / 1048576).toFixed(1) + " MB"}`
+            : "<b>Choose an APK</b> or drop it here";
+    };
+    input.addEventListener("change", show);
+    ["dragenter", "dragover"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add("over"); }));
+    ["dragleave", "drop"].forEach(ev => zone.addEventListener(ev, () => zone.classList.remove("over")));
+    zone.addEventListener("drop", e => {
+        e.preventDefault();
+        if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; show(); }
+    });
+    window.resetDropZone = () => { input.value = ""; show(); };
+})();
+
+// ============================================================
 // VIRTUAL PHONE ON THE SERVER — start, watch and use it in the browser
 // ============================================================
 const vp = { state: null, loading: false, next: null, down: null, wheelAt: 0, refreshing: false };
@@ -1143,9 +1084,9 @@ async function vphoneRefresh() {
 }
 
 function renderVphone(st) {
-    const card = document.getElementById("vphoneCard");
-    if (!st.enabled) { card.style.display = "none"; return; }
-    card.style.display = "";
+    document.getElementById("tabVirtual").style.display = st.enabled ? "" : "none";
+    if (!phoneTabChosen) selectPhoneTab(st.mine || agentReadyDevices === 0 ? "virtual" : "devices");
+    if (!st.enabled) { if (phoneTab === "virtual") selectPhoneTab("devices"); return; }
     const pill = document.getElementById("vpPill"), note = document.getElementById("vpNote");
     const startBtn = document.getElementById("vpStartBtn"), stopBtn = document.getElementById("vpStopBtn");
     const wrap = document.getElementById("vpScreenWrap"), boot = document.getElementById("vpBoot");
@@ -1168,7 +1109,7 @@ function renderVphone(st) {
         } else {
             note.textContent = (inst.state === "failed" ? inst.msg + " " : "") +
                 (getIsAdmin() ? "Virtual phones are not set up on this server yet."
-                              : "Virtual phones are not set up on this server yet — ask an admin to set them up.");
+                              : "Not set up on this server yet — ask an admin.");
             if (inst.state === "failed") note.classList.add("vp-error");
             if (getIsAdmin()) install.style.display = "";
         }
@@ -1181,10 +1122,10 @@ function renderVphone(st) {
         if (st.last_error) {
             note.textContent = st.last_error; note.classList.add("vp-error");
         } else if (st.free === 0) {
-            note.textContent = `All ${st.max} virtual phone(s) on this server are in use right now. Try again in a few minutes.`;
+            note.textContent = `All ${st.max} virtual phone(s) are in use. Try again in a few minutes.`;
         } else {
-            note.textContent = `A fresh ${st.android || "Android"} phone that runs on the QA server and is used right here ` +
-                               `in your browser. Nothing to install. It stops by itself after ${st.idle_minutes} minutes unused.`;
+            note.textContent = `A fresh ${st.android || "Android"} phone in your browser. Nothing to install. ` +
+                               `Stops by itself after ${st.idle_minutes} min unused.`;
         }
         return;
     }
@@ -1197,8 +1138,8 @@ function renderVphone(st) {
         pill.className = "vp-pill " + (mine.busy ? "busy" : "ready");
         pill.textContent = mine.busy ? "Testing" : "Ready";
         note.textContent = mine.busy
-            ? "A test run is using this phone now. You can watch it here; your taps may disturb the test."
-            : "Ready for test runs — upload an APK and it is tested on this phone. You can also use the phone yourself.";
+            ? "A test is running on this phone — your taps may disturb it."
+            : "Test runs use this phone. You can also use it yourself.";
         wrap.style.display = "";
         if (mine.has_frame && !document.getElementById("vpScreen").src) vphoneFrame(Date.now());
     } else {
@@ -1307,6 +1248,22 @@ async function vphoneInstall() {
 socket.on("vphone_frame", d => { if (vpMine(d.user) && vp.state === "ready") vphoneFrame(d.ts); });
 socket.on("vphone_state", d => { if (vpMine(d.user)) vphoneRefresh(); });
 
+// "COLD START" -> "Cold start", "NETWORK_SECURITY_CONFIG" -> "Network security config"; names like MainActivity stay.
+const ACRONYMS = { ok:"OK", anr:"ANR", ram:"RAM", cpu:"CPU", gc:"GC", ui:"UI", os:"OS", apk:"APK", sdk:"SDK", nsc:"NSC", url:"URL" };
+function humanize(text) {
+    const t = String(text || "");
+    if (!/[A-Z]/.test(t) || t !== t.toUpperCase()) return t;
+    const words = t.replace(/_/g, " ").toLowerCase().split(/\s+/).map(w => ACRONYMS[w] || w);
+    const out = words.join(" ");
+    return out.charAt(0).toUpperCase() + out.slice(1);
+}
+function refreshStatLabels() {
+    document.querySelectorAll(".stats [data-one]").forEach(el => {
+        const n = parseInt(el.previousElementSibling.textContent, 10);
+        el.textContent = n === 1 ? el.dataset.one : el.dataset.many;
+    });
+}
+
 function consoleLog(msg) {
     const line = document.createElement("div");
     line.innerText = `[${new Date().toLocaleTimeString()}] > ${msg}`;
@@ -1337,7 +1294,9 @@ function filterLogs(filter) {
 function applyActiveFilter() {
     document.querySelectorAll(".log-row").forEach(row => {
         if (activeFilter === "ALL") { row.style.display = "table-row"; return; }
-        const bucketMatch = row.classList.contains(`bucket-${activeFilter}`);
+        const bucketMatch = row.classList.contains(`bucket-${activeFilter}`) ||
+                            (activeFilter === "CRASH" && row.classList.contains("bucket-ANR")) ||
+                            (activeFilter === "WARN"  && row.classList.contains("bucket-THERMAL"));
         const typeMatch   = activeFilter === "LIVE"   && row.classList.contains("type-LIVE");
         const policyMatch = activeFilter === "POLICY" && row.classList.contains("type-POLICY");
         row.style.display = (bucketMatch || typeMatch || policyMatch) ? "table-row" : "none";
@@ -1376,6 +1335,10 @@ function downloadReport() {
 // ============================================================
 document.getElementById("uploadForm").onsubmit = async (e) => {
     e.preventDefault();
+    if (!document.getElementById("apkInput").files.length) {
+        document.getElementById("dropZone").classList.add("invalid");
+        return;
+    }
 
     if (agentReadyDevices === 0) {
         const mins = Math.max(1, Math.round(agentWaitSeconds / 60));
@@ -1394,6 +1357,7 @@ document.getElementById("uploadForm").onsubmit = async (e) => {
     document.getElementById("totalLogs").innerText = "0 entries";
     document.getElementById("emptyState").style.display = "";
     consoleLog("Uploading the APK and preparing the run…");
+    if (phoneTab === "virtual" && vp.state !== "ready" && agentReadyDevices > 0) selectPhoneTab("devices");
 
     const submitBtn   = document.getElementById("submitBtn");
     const downloadBtn = document.getElementById("downloadBtn");
