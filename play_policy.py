@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 
 import config
 
@@ -37,7 +38,68 @@ def load(run_id: str) -> dict | None:
         return None
 
 
-def run(run_id: str, apk_path: str, timeout: int = 600) -> tuple[dict | None, str]:
+_urls_lock = threading.Lock()
+
+
+def _urls_file() -> str:
+    return os.path.join(config.BASE, "play_policy", "privacy_urls.json")
+
+
+def _read_urls() -> dict:
+    try:
+        with open(_urls_file(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def remembered_url(package: str) -> str:
+    """The privacy policy URL last given for this app (by package name), or ""."""
+    with _urls_lock:
+        return str(_read_urls().get(package) or "") if package else ""
+
+
+def remember_url(package: str, url: str) -> None:
+    if not package or not url:
+        return
+    with _urls_lock:
+        urls = _read_urls()
+        urls[package] = url
+        os.makedirs(os.path.dirname(_urls_file()), exist_ok=True)
+        with open(_urls_file(), "w", encoding="utf-8") as f:
+            json.dump(urls, f, ensure_ascii=False, indent=1)
+
+
+def check_url(url: str) -> str:
+    """"" when the privacy policy URL is acceptable as input (empty is fine), else the reason."""
+    url = (url or "").strip()
+    if not url:
+        return ""
+    if len(url) > 500 or any(c.isspace() for c in url):
+        return "The privacy policy URL is not a valid web address."
+    if not url.lower().startswith(("https://", "http://")) or len(url.split("://", 1)[1]) < 4:
+        return "The privacy policy URL must be a web address starting with https://"
+    return ""
+
+
+def _config_with_url(out: str, url: str) -> str:
+    """Writes the app config for this run: QA_POLICY_CONFIG (if set) with this privacy policy URL."""
+    base: dict = {}
+    if config.POLICY_CONFIG:
+        with open(config.POLICY_CONFIG, encoding="utf-8") as f:
+            base = json.load(f)
+        ds = base.get("data_safety_file")
+        if ds and not os.path.isabs(ds):      # the copy lives elsewhere: keep the Data Safety file findable
+            base["data_safety_file"] = os.path.join(os.path.dirname(os.path.abspath(config.POLICY_CONFIG)), ds)
+    base["privacy_policy_url"] = url
+    path = os.path.join(out, "app_config.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(base, f, ensure_ascii=False, indent=1)
+    return path
+
+
+def run(run_id: str, apk_path: str, timeout: int = 600, privacy_url: str = "",
+        url_source: str = "") -> tuple[dict | None, str]:
     """Runs the static check. Returns (report, "") or (None, reason)."""
     if not available():
         return None, f"policy assistant not found in {config.POLICY_ASSISTANT}"
@@ -45,7 +107,9 @@ def run(run_id: str, apk_path: str, timeout: int = 600) -> tuple[dict | None, st
     os.makedirs(out, exist_ok=True)
     cmd = [sys.executable, os.path.join(config.POLICY_ASSISTANT, "main.py"), os.path.abspath(apk_path),
            "--mode", "static", "--no-llm", "--ai", "off", "--out", out]
-    if config.POLICY_CONFIG:
+    if privacy_url:
+        cmd += ["--config", _config_with_url(out, privacy_url)]
+    elif config.POLICY_CONFIG:
         cmd += ["--config", config.POLICY_CONFIG]
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
     try:
@@ -59,6 +123,8 @@ def run(run_id: str, apk_path: str, timeout: int = 600) -> tuple[dict | None, st
         return None, f"the policy check failed: {tail[0][:300]}"
     with open(src, encoding="utf-8") as f:
         report = json.load(f)
+    report["qa_privacy_url"] = {"url": privacy_url, "source": url_source} if privacy_url else \
+        {"url": "", "source": "app config" if config.POLICY_CONFIG else ""}
     with open(report_path(run_id), "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False)
     return report, ""

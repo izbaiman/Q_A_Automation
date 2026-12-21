@@ -206,6 +206,9 @@
        It looks at the APK only. The store listing, the Data Safety form and how ads behave on a phone are not
        checked here{% if r.play.policies %}: of {{ r.play.policies }} policy areas, {{ r.play.cov.needs_answer or 0 }}
        still need your answers{% endif %}. Use the full policy assistant for those.</p>
+    <p class="muted" style="font-size:.84rem;margin:-6px 0 12px">Privacy policy checked:
+       {% if r.play.privacy.url %}<a href="{{ r.play.privacy.url }}" target="_blank" rel="noopener noreferrer">{{ r.play.privacy.url }}</a>
+       ({{ r.play.privacy.source }}){% elif r.play.privacy.source %}from the app config{% else %}none given — add its link when you upload the app{% endif %}</p>
     <div class="verdict {{ r.play.cls }}" style="margin:0 0 14px">
         <div class="label">{{ r.play.verdict }}</div>
         <div class="why">{{ r.play.summary }}</div>

@@ -168,9 +168,13 @@ What it cannot see from the build alone: your store listing, your Data Safety fo
 Those policies are listed as needing your answers. Use the policy assistant on its own for them (its checklist, listing
 check, emulator crawl and watch mode); its README explains how.
 
-Without an app config the check does not know your privacy policy URL, so it always reports **DS-003 Privacy policy
-URL missing**. To fix that and say who the app is for, copy `policy_assistant/examples/sample_app_config.json`, fill it
-in and set `QA_POLICY_CONFIG` to its path. Use one config per app: the same config is used for every upload.
+Google Play needs a privacy policy for almost every app. Put its link in the **Privacy policy URL** box when you
+upload; otherwise the check reports **DS-003 Privacy policy URL missing**. The link is remembered for that app (by
+package name), so later uploads of the same app can leave the box empty. The report says which link was checked.
+
+To also say who the app is for and what it does (kids, ads, purchases and so on), copy
+`policy_assistant/examples/sample_app_config.json`, fill it in and set `QA_POLICY_CONFIG` to its path. That config is
+used for every upload; a privacy policy URL given with an upload replaces the one in it.
 
 To use your own copy of the assistant instead of the one in this project, set `QA_POLICY_ASSISTANT` to its folder.
 

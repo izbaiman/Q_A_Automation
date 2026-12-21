@@ -746,13 +746,20 @@ threading.Thread(target=job_watchdog, daemon=True).start()
 # GOOGLE PLAY POLICY PRE-CHECK (policy_assistant/, see play_policy.py)
 # ============================================================
 
-def play_policy_check(run_id, apk_path):
-    """Checks the APK as uploaded against Google Play's policies; findings become POLICY rows."""
+def play_policy_check(run_id, apk_path, privacy_url="", package=""):
+    """Checks the APK as uploaded against Google Play's policies; findings become POLICY rows.
+    A privacy policy URL given with the upload is remembered for that app and used when a later upload has none."""
     if str(config.POLICY_ASSISTANT).lower() == "off":
         return
+    source = "this upload" if privacy_url else ""
+    if privacy_url:
+        play_policy.remember_url(package, privacy_url)
+    else:
+        privacy_url = play_policy.remembered_url(package)
+        source = "remembered for this app" if privacy_url else ""
     emit_console("Checking Google Play policies...")
     try:
-        report, why = play_policy.run(run_id, apk_path)
+        report, why = play_policy.run(run_id, apk_path, privacy_url=privacy_url, url_source=source)
     except Exception as e:
         report, why = None, str(e)
     if report is None:
@@ -796,7 +803,8 @@ def background_worker():
                     receive_event_logic({"run_id":run_id,"type":"POLICY","device":"POLICY_ENGINE",
                         "activity":report["type"],"status":report["status"],"note":report["note"]})
                 # The upload itself, not the re-signed copy: re-signing changes the zip layout it checks.
-                threading.Thread(target=play_policy_check, args=(run_id, save_path), daemon=True).start()
+                threading.Thread(target=play_policy_check, daemon=True,
+                                 args=(run_id, save_path, options.get("privacy_url", ""), pkg)).start()
                 if activities:
                     emit_console("Live profiling runs on the tester's own devices. "
                                  "Static simulation will trigger after benchmarks.")
@@ -1289,6 +1297,9 @@ def run_pipeline():
                         "trials_left":0,"hint":"Contact admin to increase limit."}), 429
     apk = request.files.get("apk")
     if not apk: return jsonify({"error":"No APK file provided"}), 400
+    privacy_url = (request.form.get("privacy_url") or "").strip()
+    bad_url = play_policy.check_url(privacy_url)
+    if bad_url: return jsonify({"error":bad_url}), 400
     run_id    = str(uuid.uuid4())[:8]
     save_path = os.path.join(BASE, f"raw_{run_id}.apk")
     apk_name  = apk.filename or "unknown.apk"
@@ -1303,7 +1314,8 @@ def run_pipeline():
     depth   = (request.form.get("depth") or "standard").lower()
     options = {"explore_steps": {"quick":0, "standard":40, "deep":120}.get(depth, 40),
                "activity_scan": True,
-               "manual_setup_seconds": 60 if request.form.get("manual_setup") in ("1","on","true") else 0}
+               "manual_setup_seconds": 60 if request.form.get("manual_setup") in ("1","on","true") else 0,
+               "privacy_url": privacy_url}
     task_queue.put({"run_id":run_id,"save_path":save_path,"username":username,"apk_name":apk_name,
                     "options":options})
     new_used = _get_usage_today(username)
@@ -1485,7 +1497,8 @@ def _play_section(run_id):
     return {"verdict":verdict, "cls":{"BLOCK":"bad", "WARN":"warn", "PASS":"good"}.get(verdict, "info"),
             "counts":rep.get("counts") or {}, "findings":findings, "summary":play_policy.summary_line(rep),
             "policies":cov.get("policies"), "cov":cov.get("counts") or {},
-            "verified":cov.get("last_verified") or "", "rulebook":rep.get("rulebook_version") or ""}
+            "verified":cov.get("last_verified") or "", "rulebook":rep.get("rulebook_version") or "",
+            "privacy":rep.get("qa_privacy_url") or {}}
 
 @app.route("/report/<run_id>")
 @require_auth
