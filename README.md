@@ -24,7 +24,9 @@ what the report flags.
                                                                  └─────────────────────┘
 ```
 
-1. A tester signs in to the dashboard and uploads an `.apk`.
+1. A tester signs in to the dashboard and uploads an `.apk`. The phone it is tested on is either one attached to the
+   tester's computer through the QA Agent, or a **virtual phone that runs on the QA server** and is used right in the
+   browser (nothing to install, see [Virtual phone in the dashboard](#virtual-phone-in-the-dashboard)).
 2. The server checks the upload: app bundles (`.aab`, `.xapk`), split APKs and broken files are refused
    without using a trial. It then makes every screen launchable, re-signs the app and queues the run.
 3. The tester's **QA Agent** picks up the run and tests it on every phone attached to that computer, in parallel:
@@ -48,6 +50,7 @@ what the report flags.
 | Path | What it is |
 |---|---|
 | `app.py` | Flask + Socket.IO server: dashboard, sign-in, trial limits, upload checks, APK patching, agent API, reports |
+| `server_phones.py` | Virtual phones on the server for the dashboard: start/stop, screen, taps and typing, built-in agent |
 | `config.py` | All settings (environment variables / `qa_config.json`) and tool auto-detection |
 | `qa_agent.py` | The QA Agent testers run on their own PC (standard library only) |
 | `build_agent.bat` | Builds `agent_dist\qa_agent.exe` so testers need no Python |
@@ -106,6 +109,8 @@ Set them as environment variables, or put them in a `qa_config.json` next to `ap
 | `QA_PIPELINE_TIMEOUT_SECONDS` | `600` | Time limit for patching an APK |
 | `QA_SERVER_DEVICES` | `0` | `1` = if the tester has no agent online, use phones plugged into the server instead |
 | `HRANGO_LOGIN_URL` | Hrango login API | Where sign-in is checked |
+| `QA_VIRTUAL_PHONES` | `1` | How many virtual phones the server may run at once (`0` turns the feature off) |
+| `QA_VIRTUAL_IDLE_MINUTES` | `30` | Stop a virtual phone nobody has used or watched for this long |
 
 ### Hosting
 
@@ -113,6 +118,29 @@ The server needs a machine that **stays running**. It keeps WebSocket connection
 memory, stores files on disk, accepts large uploads and runs Java tools. A PC or server in the office, a VPS,
 or a container host with a persistent disk (Render, Railway, Fly.io) all work.
 **Serverless platforms such as Vercel do not.**
+
+---
+
+## Virtual phone in the dashboard
+
+Testers who have no phone can use one in the browser. In the dashboard's **Virtual phone** panel click **Start**:
+
+- The server boots a fresh Android phone and shows its screen in the panel. **Click to tap, drag to swipe, hold to
+  long-press, scroll with the mouse wheel**. Use the ◁ ○ ▢ buttons for Back, Home and Recent apps, ⟳ to rotate, and
+  the text box to type.
+- It appears under **Test devices** like any phone. **Uploaded APKs are tested on it automatically**, and the panel
+  shows the test as it runs.
+- **Every start is a clean phone.** A fresh copy is saved after the very first boot, so later starts take a few
+  seconds, and nothing one tester did is kept for the next one.
+- **Stop** discards the phone. It also stops by itself after `QA_VIRTUAL_IDLE_MINUTES` without use.
+- Each tester gets their own phone, up to `QA_VIRTUAL_PHONES` at a time. Nobody else can see or control it.
+
+**What the server needs:** nothing from Android Studio. The emulator engine and an Android phone image (Google's,
+about 2 GB, downloaded once from `dl.google.com`) are used from an existing Android SDK on the server if there is one.
+Otherwise an admin clicks **Set up virtual phones on this server** in the panel, which also accepts
+[Google's Android SDK License](https://developer.android.com/studio/terms). Each running phone needs about 3 GB of
+RAM. The server must have virtualization turned on (BIOS: Intel VT-x / AMD-V; Windows: *Windows Hypervisor
+Platform*). The first start takes 2–3 minutes. Files are kept in `virtual_phone/`, which git ignores.
 
 ---
 
@@ -129,7 +157,8 @@ Keep the agent window open while testing. The folder contains your personal sign
 
 ### No phone? Use the virtual phone
 
-Start the agent without a phone and answer **y** to *"Use a virtual phone instead?"*, or run it with `--virtual`.
+The easiest way is the [Virtual phone in the dashboard](#virtual-phone-in-the-dashboard), which needs nothing on your
+computer. To run a virtual phone on **your own** computer instead, start the agent without a phone and answer **y** to *"Use a virtual phone instead?"*, or run it with `--virtual`.
 
 - The first time, it downloads **Google's Android emulator and an Android 14 phone image** from
   `dl.google.com`. That's about 2 GB, downloaded once into `virtual_phone\` next to the agent.

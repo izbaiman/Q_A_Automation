@@ -254,6 +254,26 @@
         .btn-close-modal { background:none; border:none; font-size:1.1rem; cursor:pointer; color:var(--muted); line-height:1; }
         .btn-close-modal:hover { color:var(--ink); }
 
+        /* ===== VIRTUAL PHONE ===== */
+        .vp-pill { font-size:.68rem; font-weight:700; letter-spacing:.04em; border-radius:999px; padding:2px 8px;
+                   border:1px solid var(--line); color:var(--muted); background:#f2f4f7; text-transform:uppercase; }
+        .vp-pill.starting { color:var(--info); background:var(--info-soft); border-color:var(--info-line); }
+        .vp-pill.ready    { color:var(--ok); background:var(--ok-soft); border-color:var(--ok-line); }
+        .vp-pill.busy     { color:var(--warn); background:var(--warn-soft); border-color:var(--warn-line); }
+        .vp-pill.failed   { color:var(--bad); background:var(--bad-soft); border-color:var(--bad-line); }
+        .vp-wrap { display:flex; flex-direction:column; align-items:center; margin-top:14px; }
+        .vp-screen { height:520px; max-width:300px; cursor:pointer; user-select:none; touch-action:none; }
+        .vp-screen.landscape { height:auto; width:100%; max-width:100%; max-height:300px; }
+        .vp-keys { display:flex; gap:6px; margin-top:12px; }
+        .vp-keys button { width:44px; height:34px; border-radius:8px; border:1px solid var(--line); background:#fff;
+                          color:var(--ink-2); font-size:1rem; line-height:1; }
+        .vp-keys button:hover { background:#f9fafb; color:var(--ink); }
+        .vp-boot { width:100%; height:6px; border-radius:3px; background:var(--line-soft); overflow:hidden; margin-top:12px; }
+        .vp-boot i { display:block; height:100%; width:40%; background:var(--accent); border-radius:3px;
+                     animation:vpslide 1.4s ease-in-out infinite; }
+        @keyframes vpslide { 0% { margin-left:-40%; } 100% { margin-left:100%; } }
+        .vp-error { color:var(--bad); }
+
         @media (min-width:1200px) { .side-col { position:sticky; top:76px; align-self:flex-start; } }
     </style>
 </head>
@@ -415,6 +435,36 @@
                     </div>
                 </div>
 
+                <div class="panel" id="vphoneCard" style="display:none">
+                    <div class="panel-head">
+                        <span class="panel-title">Virtual phone</span>
+                        <span class="vp-pill" id="vpPill">Off</span>
+                        <button class="btn btn-primary btn-sm ms-auto" id="vpStartBtn" onclick="vphoneStart()">Start</button>
+                        <button class="btn btn-light-outline btn-sm ms-auto" id="vpStopBtn" style="display:none" onclick="vphoneStop()">Stop</button>
+                    </div>
+                    <div class="panel-body">
+                        <div class="field-hint" id="vpNote">A fresh Android phone that runs on the QA server and is used right here in your browser. Nothing to install.</div>
+                        <div class="vp-boot" id="vpBoot" style="display:none"><i></i></div>
+                        <div class="vp-wrap" id="vpScreenWrap" style="display:none">
+                            <img id="vpScreen" class="phone-frame vp-screen" draggable="false" alt="Virtual phone screen">
+                            <div class="vp-keys">
+                                <button onclick="vphoneKey('back')" title="Back">&#9665;</button>
+                                <button onclick="vphoneKey('home')" title="Home">&#9675;</button>
+                                <button onclick="vphoneKey('recents')" title="Recent apps">&#9634;</button>
+                                <button onclick="vphoneInput({type:'rotate'})" title="Rotate">&#10227;</button>
+                            </div>
+                            <div class="input-group input-group-sm mt-2" style="max-width:320px">
+                                <input id="vpText" class="form-control" placeholder="Type on the phone…" maxlength="200"
+                                       onkeydown="if(event.key==='Enter'){event.preventDefault();vphoneType();}">
+                                <button class="btn btn-light-outline" onclick="vphoneType()">Type</button>
+                                <button class="btn btn-light-outline" onclick="vphoneKey('delete')" title="Delete one character">&#9003;</button>
+                            </div>
+                            <div class="field-hint mt-2 text-center">Click to tap · drag to swipe · hold to long-press · scroll with the mouse wheel</div>
+                        </div>
+                        <button id="vpInstallBtn" class="btn btn-light-outline btn-sm mt-3" style="display:none" onclick="vphoneInstall()">Set up virtual phones on this server</button>
+                    </div>
+                </div>
+
                 <div class="panel" id="liveCard" style="display:none">
                     <div class="panel-head">
                         <span class="panel-title">Live screen</span>
@@ -559,7 +609,8 @@ let agentWaitSeconds  = 600;
 
 function startAgentWatch() {
     refreshAgentStatus();
-    if (!agentTimer) agentTimer = setInterval(refreshAgentStatus, 5000);
+    vphoneRefresh();
+    if (!agentTimer) agentTimer = setInterval(() => { refreshAgentStatus(); vphoneRefresh(); }, 5000);
 }
 function stopAgentWatch() {
     if (agentTimer) { clearInterval(agentTimer); agentTimer = null; }
@@ -606,7 +657,7 @@ function renderAgentStatus(data) {
         text.textContent = "QA Agent not connected";
         help.textContent = "Tests run on a phone attached to your own computer. Download the QA Agent, unzip it, " +
                            "run start_agent.bat (Mac/Linux: start_agent.sh) and plug in a phone with USB debugging on. " +
-                           "No phone? Choose the virtual phone when the agent asks.";
+                           "No phone? Start the virtual phone below — nothing to install.";
     } else {
         const hosts = [...new Set(agents.map(a => a.hostname || "your PC"))].join(", ");
         if (ready > 0) {
@@ -1071,6 +1122,190 @@ function showRunChip(apkName) {
     document.getElementById("reportBtn").disabled   = false;
     document.getElementById("downloadBtn").disabled = false;
 }
+
+// ============================================================
+// VIRTUAL PHONE ON THE SERVER — start, watch and use it in the browser
+// ============================================================
+const vp = { state: null, loading: false, next: null, down: null, wheelAt: 0, refreshing: false };
+
+function vpMine(user) {
+    return user === "*" || (user || "").toLowerCase() === (getUsername() || "").toLowerCase();
+}
+
+async function vphoneRefresh() {
+    if (!getToken() || vp.refreshing) return;
+    vp.refreshing = true;
+    try {
+        const r = await fetch("/vphone/status", { headers: { "X-Auth-Token": getToken() } });
+        if (r.ok) renderVphone(await r.json());
+    } catch (_) {}
+    vp.refreshing = false;
+}
+
+function renderVphone(st) {
+    const card = document.getElementById("vphoneCard");
+    if (!st.enabled) { card.style.display = "none"; return; }
+    card.style.display = "";
+    const pill = document.getElementById("vpPill"), note = document.getElementById("vpNote");
+    const startBtn = document.getElementById("vpStartBtn"), stopBtn = document.getElementById("vpStopBtn");
+    const wrap = document.getElementById("vpScreenWrap"), boot = document.getElementById("vpBoot");
+    const install = document.getElementById("vpInstallBtn");
+    const mine = st.mine;
+    vp.state = mine ? mine.state : null;
+    install.style.display = "none";
+    boot.style.display = "none";
+    wrap.style.display = "none";
+    startBtn.style.display = "none";
+    stopBtn.style.display = "none";
+    note.classList.remove("vp-error");
+
+    if (!st.installed) {
+        pill.className = "vp-pill"; pill.textContent = "Not set up";
+        const inst = st.install || {};
+        if (inst.state === "running") {
+            note.textContent = "Setting up on the server: " + (inst.msg || "downloading…");
+            boot.style.display = "";
+        } else {
+            note.textContent = (inst.state === "failed" ? inst.msg + " " : "") +
+                (getIsAdmin() ? "Virtual phones are not set up on this server yet."
+                              : "Virtual phones are not set up on this server yet — ask an admin to set them up.");
+            if (inst.state === "failed") note.classList.add("vp-error");
+            if (getIsAdmin()) install.style.display = "";
+        }
+        return;
+    }
+    if (!mine) {
+        pill.className = "vp-pill"; pill.textContent = "Off";
+        startBtn.style.display = "";
+        startBtn.disabled = st.free === 0;
+        if (st.last_error) {
+            note.textContent = st.last_error; note.classList.add("vp-error");
+        } else if (st.free === 0) {
+            note.textContent = `All ${st.max} virtual phone(s) on this server are in use right now. Try again in a few minutes.`;
+        } else {
+            note.textContent = `A fresh ${st.android || "Android"} phone that runs on the QA server and is used right here ` +
+                               `in your browser. Nothing to install. It stops by itself after ${st.idle_minutes} minutes unused.`;
+        }
+        return;
+    }
+    stopBtn.style.display = "";
+    if (mine.state === "starting") {
+        pill.className = "vp-pill starting"; pill.textContent = "Starting";
+        note.textContent = mine.msg || "Starting…";
+        boot.style.display = "";
+    } else if (mine.state === "ready") {
+        pill.className = "vp-pill " + (mine.busy ? "busy" : "ready");
+        pill.textContent = mine.busy ? "Testing" : "Ready";
+        note.textContent = mine.busy
+            ? "A test run is using this phone now. You can watch it here; your taps may disturb the test."
+            : "Ready for test runs — upload an APK and it is tested on this phone. You can also use the phone yourself.";
+        wrap.style.display = "";
+        if (mine.has_frame && !document.getElementById("vpScreen").src) vphoneFrame(Date.now());
+    } else {
+        pill.className = "vp-pill"; pill.textContent = "Stopping";
+        note.textContent = mine.msg || "Stopping…";
+    }
+}
+
+function vphoneFrame(ts) {
+    const img = document.getElementById("vpScreen");
+    const url = `/vphone/frame?token=${encodeURIComponent(getToken())}&t=${ts}`;
+    if (vp.loading) { vp.next = url; return; }              // never pile up picture requests
+    vp.loading = true;
+    img.src = url;
+}
+(() => {
+    const img = document.getElementById("vpScreen");
+    const done = () => {
+        vp.loading = false;
+        img.classList.toggle("landscape", img.naturalWidth > img.naturalHeight);
+        if (vp.next) { const n = vp.next; vp.next = null; vp.loading = true; img.src = n; }
+    };
+    img.onload = done; img.onerror = done;
+
+    // Position on the phone screen (0..1), allowing for the frame border and letterboxing.
+    const point = e => {
+        const r = img.getBoundingClientRect();
+        const cw = img.clientWidth, ch = img.clientHeight;
+        const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
+        const sc = Math.min(cw / nw, ch / nh), dw = nw * sc, dh = nh * sc;
+        return { x: (e.clientX - r.left - img.clientLeft - (cw - dw) / 2) / dw,
+                 y: (e.clientY - r.top - img.clientTop - (ch - dh) / 2) / dh };
+    };
+    img.addEventListener("pointerdown", e => {
+        if (vp.state !== "ready") return;
+        e.preventDefault();
+        img.setPointerCapture(e.pointerId);
+        vp.down = { ...point(e), t: Date.now() };
+    });
+    img.addEventListener("pointerup", e => {
+        if (!vp.down) return;
+        const a = vp.down, b = point(e), ms = Date.now() - a.t;
+        vp.down = null;
+        if (a.x < 0 || a.x > 1 || a.y < 0 || a.y > 1) return;
+        const moved = Math.hypot(b.x - a.x, b.y - a.y) > 0.02;
+        if (!moved && ms < 500) vphoneInput({ type: "tap", x: a.x, y: a.y });
+        else vphoneInput({ type: "swipe", x1: a.x, y1: a.y, x2: moved ? b.x : a.x, y2: moved ? b.y : a.y,
+                           ms: Math.max(moved ? 120 : 700, Math.min(ms, 1500)) });
+    });
+    img.addEventListener("wheel", e => {
+        if (vp.state !== "ready") return;
+        e.preventDefault();
+        if (Date.now() - vp.wheelAt < 350) return;
+        vp.wheelAt = Date.now();
+        const down = e.deltaY > 0;
+        vphoneInput({ type: "swipe", x1: 0.5, y1: down ? 0.65 : 0.35, x2: 0.5, y2: down ? 0.35 : 0.65, ms: 250 });
+    }, { passive: false });
+})();
+
+async function vphoneInput(body) {
+    try {
+        const r = await fetch("/vphone/input", { method: "POST",
+            headers: { "Content-Type": "application/json", "X-Auth-Token": getToken() }, body: JSON.stringify(body) });
+        if (!r.ok) { const j = await r.json().catch(() => ({})); if (j.error) consoleLog("Virtual phone: " + j.error); }
+    } catch (_) {}
+}
+function vphoneKey(key) { vphoneInput({ type: "key", key }); }
+function vphoneType() {
+    const box = document.getElementById("vpText");
+    if (!box.value) return;
+    vphoneInput({ type: "text", text: box.value });
+    box.value = "";
+}
+
+async function vphoneStart() {
+    const btn = document.getElementById("vpStartBtn");
+    btn.disabled = true;
+    try {
+        const r = await fetch("/vphone/start", { method: "POST", headers: { "X-Auth-Token": getToken() } });
+        const j = await r.json();
+        if (!r.ok) alert(j.error || "Could not start the virtual phone.");
+        else consoleLog("Starting your virtual phone on the server…");
+    } catch (e) { alert("Could not start the virtual phone: " + e); }
+    btn.disabled = false;
+    document.getElementById("vpScreen").removeAttribute("src");
+    vphoneRefresh();
+}
+async function vphoneStop() {
+    if (vp.state === "ready" && !confirm("Stop the virtual phone? Everything on it is discarded; the next start is a fresh phone.")) return;
+    await fetch("/vphone/stop", { method: "POST", headers: { "X-Auth-Token": getToken() } }).catch(() => {});
+    document.getElementById("vpScreen").removeAttribute("src");
+    consoleLog("Virtual phone stopped.");
+    vphoneRefresh();
+}
+async function vphoneInstall() {
+    if (!confirm("Set up virtual phones on this server?\n\n" +
+                 "The server downloads Google's Android emulator and an Android 14 phone image from dl.google.com " +
+                 "(about 2 GB, once). By continuing you accept Google's Android SDK License " +
+                 "(https://developer.android.com/studio/terms).")) return;
+    const r = await fetch("/vphone/install", { method: "POST", headers: { "X-Auth-Token": getToken() } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) alert(j.error || "Could not start the setup.");
+    vphoneRefresh();
+}
+
+socket.on("vphone_frame", d => { if (vpMine(d.user) && vp.state === "ready") vphoneFrame(d.ts); });
+socket.on("vphone_state", d => { if (vpMine(d.user)) vphoneRefresh(); });
 
 function consoleLog(msg) {
     const line = document.createElement("div");

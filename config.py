@@ -19,6 +19,9 @@ QA_ADMINS             extra admin usernames, comma separated
 QA_AGENT_WAIT_SECONDS how long a run waits for the tester's agent (default 600)
 QA_SERVER_DEVICES     "1" = if the tester has no agent online, fall back to
                       phones plugged into the SERVER machine (the old behaviour)
+QA_VIRTUAL_PHONES     how many virtual phones the server may run at once for the
+                      dashboard's "Virtual phone" panel (default 1, 0 = off)
+QA_VIRTUAL_IDLE_MINUTES  stop an unused virtual phone after this long (default 30)
 HRANGO_LOGIN_URL      login API
 """
 import glob
@@ -193,6 +196,10 @@ AGENT_ONLINE_SECONDS = 20
 AGENT_LOST_SECONDS = 120
 
 SERVER_DEVICES = str(setting("QA_SERVER_DEVICES", "0")).lower() in ("1", "true", "yes", "on")
+
+# Virtual phones run on this server and are used from the dashboard (each needs ~3 GB RAM).
+VIRTUAL_PHONES = int(setting("QA_VIRTUAL_PHONES", 1))
+VIRTUAL_IDLE_MINUTES = int(setting("QA_VIRTUAL_IDLE_MINUTES", 30))
 
 
 def lan_addresses():

@@ -278,14 +278,24 @@ def install_virtual_sdk(items):
 
 
 class VirtualPhone:
-    """Creates (once) and runs the agent's own virtual phone."""
+    """Creates (once) and runs a virtual phone.
 
-    def __init__(self, adb, show_window=False):
+    clean=True starts every session from the same fresh phone: after the very first boot a
+    "qa_clean" snapshot is saved, later starts load it and never save over it."""
+
+    CLEAN_SNAPSHOT = "qa_clean"
+
+    def __init__(self, adb, show_window=False, port=VIRTUAL_PORT, name=AVD_NAME, clean=False):
         self.adb = adb
         self.show_window = show_window
+        self.port = port
+        self.name = name
+        self.serial = f"emulator-{port}"
+        self.clean = clean
         self.proc = None
         self.root = self.image = self.api = None
         self.avd_home = os.path.join(VIRTUAL_DIR, "avd")
+        self.status = ""                      # last progress message, for a dashboard
 
     def available(self):
         self.root, self.image, self.api = find_virtual_sdk()
@@ -310,17 +320,17 @@ class VirtualPhone:
 
     def ensure_avd(self):
         _, _, abi = _host()
-        avd_dir = os.path.join(self.avd_home, AVD_NAME + ".avd")
+        avd_dir = os.path.join(self.avd_home, self.name + ".avd")
         os.makedirs(avd_dir, exist_ok=True)
         _, api_dir, tag, _ = self.image.strip("/").split("/")          # system-images/<api>/<tag>/<abi>
-        with open(os.path.join(self.avd_home, AVD_NAME + ".ini"), "w", encoding="utf-8") as f:
-            f.write(f"avd.ini.encoding=UTF-8\npath={avd_dir}\npath.rel=avd/{AVD_NAME}.avd\n"
+        with open(os.path.join(self.avd_home, self.name + ".ini"), "w", encoding="utf-8") as f:
+            f.write(f"avd.ini.encoding=UTF-8\npath={avd_dir}\npath.rel=avd/{self.name}.avd\n"
                     f"target={api_dir}\n")
         cfg_path = os.path.join(avd_dir, "config.ini")
         if not os.path.exists(cfg_path):                  # keep the phone's data between starts
             with open(cfg_path, "w", encoding="utf-8") as f:
                 f.write("\n".join([
-                    "avd.ini.encoding=UTF-8", f"AvdId={AVD_NAME}", f"avd.ini.displayname=QA Virtual Phone",
+                    "avd.ini.encoding=UTF-8", f"AvdId={self.name}", f"avd.ini.displayname=QA Virtual Phone",
                     f"image.sysdir.1={self.image}", f"abi.type={abi}",
                     f"hw.cpu.arch={'arm64' if abi.startswith('arm') else 'x86_64'}", "hw.cpu.ncore=4",
                     "hw.ramSize=2048", "vm.heapSize=256", "disk.dataPartition.size=6G",
@@ -331,43 +341,61 @@ class VirtualPhone:
                     "fastboot.forceColdBoot=no", ""]))
 
     def running(self):
-        return any(s == VIRTUAL_SERIAL and st == "device" for s, st in self.adb.devices())
+        return any(s == self.serial and st == "device" for s, st in self.adb.devices())
+
+    def _has_clean_snapshot(self):
+        return os.path.isdir(os.path.join(self.avd_home, self.name + ".avd", "snapshots", self.CLEAN_SNAPSHOT))
+
+    def _say(self, msg):
+        self.status = msg
+        log(msg)
 
     def start(self, wait_seconds=600):
         """Starts the phone and waits until Android has finished booting. Returns True when ready."""
         if self.running():
             return True
         self.ensure_avd()
-        cmd = [_emulator_exe(self.root), "-avd", AVD_NAME, "-port", str(VIRTUAL_PORT),
+        cmd = [_emulator_exe(self.root), "-avd", self.name, "-port", str(self.port),
                "-no-audio", "-no-boot-anim", "-gpu", "auto"]
+        first_clean_boot = False
+        if self.clean:
+            if self._has_clean_snapshot():
+                cmd += ["-snapshot", self.CLEAN_SNAPSHOT, "-no-snapshot-save"]
+            else:
+                cmd += ["-no-snapshot-load", "-no-snapshot-save"]
+                first_clean_boot = True
         if not self.show_window:
             cmd.append("-no-window")
-        log_path = os.path.join(VIRTUAL_DIR, "emulator.log")
+        log_path = os.path.join(VIRTUAL_DIR, self.name + ".log")
         self._log = open(log_path, "w", encoding="utf-8", errors="replace")
         flags = subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0
         self.proc = subprocess.Popen(cmd, stdout=self._log, stderr=subprocess.STDOUT, env=self._env(),
                                      creationflags=flags)
-        log(f"Starting the virtual phone (Android {self.api - 20 if self.api >= 30 else self.api}) - "
-            f"the first start takes a few minutes...")
+        self._say(f"Starting the virtual phone (Android {self.api - 20 if self.api >= 30 else self.api})"
+                  + (" - the first start takes a few minutes..." if first_clean_boot or not self.clean else "..."))
         deadline = time.time() + wait_seconds
         while time.time() < deadline:
             if self.proc.poll() is not None:
-                log(f"The virtual phone stopped while starting (see {log_path}).")
+                self._say(f"The virtual phone stopped while starting (see {log_path}).")
                 return False
-            if self.adb.shell(VIRTUAL_SERIAL, "getprop sys.boot_completed", timeout=10).strip() == "1":
-                self.adb.shell(VIRTUAL_SERIAL, "settings put global window_animation_scale 0; "
+            if self.adb.shell(self.serial, "getprop sys.boot_completed", timeout=10).strip() == "1":
+                self.adb.shell(self.serial, "settings put global window_animation_scale 0; "
                                "settings put global transition_animation_scale 0; "
                                "settings put global animator_duration_scale 0; "
                                "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", timeout=20)
-                log(f"Virtual phone ready ({VIRTUAL_SERIAL}).")
+                if first_clean_boot:
+                    time.sleep(20)                     # let first-boot setup settle before freezing it
+                    self._say("Saving a clean copy of the phone for fast, fresh starts...")
+                    self.adb.run(self.serial, ["emu", "avd", "snapshot", "save", self.CLEAN_SNAPSHOT], timeout=180)
+                self._say(f"Virtual phone ready ({self.serial}).")
                 return True
-            time.sleep(5)
-        log("The virtual phone did not finish starting in time.")
+            time.sleep(3)
+        self._say("The virtual phone did not finish starting in time.")
         return False
 
     def stop(self):
         if self.proc and self.proc.poll() is None:
-            self.adb.run(VIRTUAL_SERIAL, ["emu", "kill"], timeout=20)   # lets it save a quick-boot snapshot
+            self.adb.run(self.serial, ["emu", "kill"], timeout=20)      # (clean phones are not saved)
             try:
                 self.proc.wait(timeout=60)
             except subprocess.TimeoutExpired:
@@ -1657,9 +1685,10 @@ class Server:
 # ============================================================
 
 class Agent:
-    def __init__(self, server, adb, only_serials=None, keep_app=False, live=True):
+    def __init__(self, server, adb, only_serials=None, keep_app=False, live=True, hostname=None):
         self.server = server
         self.live = live
+        self.hostname = hostname or socket.gethostname()
         self.adb = adb
         self.only = set(only_serials or [])
         self.keep_app = keep_app
@@ -1705,7 +1734,7 @@ class Agent:
                 devices = self.snapshot_devices()
                 self._announce_devices(devices)
                 resp = self.server.poll({
-                    "agent_id": self.server.agent_id, "hostname": socket.gethostname(),
+                    "agent_id": self.server.agent_id, "hostname": self.hostname,
                     "platform": f"{platform.system()} {platform.release()}",
                     "version": AGENT_VERSION, "devices": devices, "busy": self.busy_run,
                 })

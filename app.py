@@ -20,6 +20,7 @@ except ImportError:
 import requests
 from intent_utils import detect_intent_extras
 import config
+import server_phones
 
 os.environ["PYTHONUTF8"] = "1"
 
@@ -1029,6 +1030,75 @@ def agent_status():
                    if j["status"] == "PENDING" and j["username"].lower() == username.lower()]
     return jsonify({"agents":out,"waiting_runs":waiting,"wait_seconds":config.AGENT_WAIT_SECONDS})
 
+# ============================================================
+# VIRTUAL PHONE ON THE SERVER  (used from the dashboard, nothing to install)
+# ============================================================
+def _vphone_token(username):
+    token = str(uuid.uuid4())
+    _store_session(token, username, False)
+    return token
+
+def _drop_token(token):
+    con = _db()
+    con.execute("DELETE FROM sessions WHERE token=?", (token,))
+    con.commit(); con.close()
+
+vphones = server_phones.Manager(
+    base_url=config.LOCAL_SERVER_URL,
+    notify=lambda event, data: socketio.emit(event, data),
+    make_token=_vphone_token, drop_token=_drop_token,
+    max_phones=config.VIRTUAL_PHONES, idle_minutes=config.VIRTUAL_IDLE_MINUTES,
+    adb_path=config.find_adb())
+
+@app.route("/vphone/status", methods=["GET"])
+@require_auth
+def vphone_status():
+    s = request.user_session
+    return jsonify(vphones.status(s["username"], bool(s["is_admin"])))
+
+@app.route("/vphone/start", methods=["POST"])
+@require_auth
+def vphone_start():
+    username = request.user_session["username"]
+    ok, msg = vphones.start(username)
+    if ok: emit_console(f"[{username}] started a virtual phone on the server.")
+    return (jsonify({"ok":True,"msg":msg}), 200) if ok else (jsonify({"error":msg}), 409)
+
+@app.route("/vphone/stop", methods=["POST"])
+@require_auth
+def vphone_stop():
+    username = request.user_session["username"]
+    if vphones.stop(username): emit_console(f"[{username}] stopped their virtual phone.")
+    return jsonify({"ok":True})
+
+@app.route("/vphone/frame", methods=["GET"])
+@require_auth
+def vphone_frame():
+    phone = vphones.phone_of(request.user_session["username"], viewing=True)
+    if not phone or not phone.frame: return ("Not found", 404)
+    pic, mime, _ = phone.frame
+    resp = send_file(io.BytesIO(pic), mimetype=mime, max_age=0)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+@app.route("/vphone/input", methods=["POST"])
+@require_auth
+def vphone_input():
+    phone = vphones.phone_of(request.user_session["username"], viewing=True)
+    if not phone: return jsonify({"error":"Start the virtual phone first."}), 409
+    err = phone.send_input(request.json or {})
+    return (jsonify({"error":err}), 400) if err else jsonify({"ok":True})
+
+@app.route("/vphone/install", methods=["POST"])
+@require_admin
+def vphone_install():
+    ok, msg = vphones.install_sdk()
+    if ok: emit_console(f"[ADMIN] {request.user_session['username']} is setting up virtual phones on the server.")
+    return (jsonify({"ok":True,"msg":msg}), 200) if ok else (jsonify({"error":msg}), 409)
+
+import atexit
+atexit.register(vphones.shutdown)
+
 AGENT_README = """QA AGENT — test APKs on YOUR OWN phone
 =======================================
 
@@ -1336,7 +1406,7 @@ def build_report(run_id):
     policy_bad  = [p for p in policy if p["cls"] == "bad"]
     policy_warn = [p for p in policy if p["cls"] == "warn"]
     if hard:
-        verdict = ("FAIL", "bad", f"{len(hard)} problem(s) found on a real device.")
+        verdict = ("FAIL", "bad", f"{len(hard)} problem(s) found on a test phone.")
     elif not live:
         verdict = ("NOT TESTED ON A DEVICE", "info",
                    "No phone took part in this run — only the policy audit and the compatibility simulation ran.")
