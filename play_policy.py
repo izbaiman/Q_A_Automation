@@ -129,24 +129,55 @@ def summary_line(report: dict) -> str:
     return text
 
 
+SEVERITY_ORDER = {"BLOCK": 0, "WARN": 1, "REVIEW": 2, "INFO": 3}
+
+
+def developer_text(f: dict) -> str:
+    return "\n".join((
+        f"Rule: {f.get('rule_id', '')} · {f.get('category', '')} · {f.get('severity', '')}",
+        f"Policy: {f.get('policy_ref', '')}" if f.get("policy_ref") else "",
+        f"Why it matters: {f['why']}" if f.get("why") else "",
+        f"Found: {f.get('evidence', '')}",
+        "",
+        f"For your developer: {f.get('title', '')}",
+        f.get("remediation", ""),
+    ))
+
+
+def sorted_findings(report: dict) -> list[dict]:
+    return sorted(report.get("findings") or [], key=lambda f: SEVERITY_ORDER.get(f.get("severity"), 9))
+
+
+def save_failure(run_id: str, why: str) -> None:
+    os.makedirs(os.path.dirname(report_path(run_id)), exist_ok=True)
+    with open(report_path(run_id), "w", encoding="utf-8") as f:
+        json.dump({"qa_error": why}, f)
+
+
+def card(report: dict | None) -> dict:
+    """What the dashboard's Google Play card shows for a run."""
+    if report is None:
+        return {"state": "checking" if enabled() else "off"}
+    if report.get("qa_error"):
+        return {"state": "failed", "why": report["qa_error"]}
+    cov = report.get("coverage") or {}
+    return {"state": "done", "verdict": report.get("verdict"), "counts": report.get("counts") or {},
+            "open": (cov.get("counts") or {}).get("needs_answer", 0), "policies": cov.get("policies"),
+            "privacy": report.get("qa_privacy_url") or {},
+            "findings": [{"rule": f.get("rule_id", ""), "severity": f.get("severity", ""),
+                          "title": f.get("plain_title") or f.get("title") or f.get("rule_id", ""),
+                          "fix": f.get("plain_fix") or f.get("remediation") or "", "details": developer_text(f)}
+                         for f in sorted_findings(report)]}
+
+
 def events(run_id: str, report: dict) -> list[dict]:
     """Dashboard rows: one summary row, then one per finding (blockers first)."""
     rows = [{"run_id": run_id, "type": "POLICY", "device": DEVICE, "activity": "Google Play verdict",
              "status": VERDICT_STATUS.get(report.get("verdict"), "ℹ️ INFO"), "note": summary_line(report)}]
-    order = {"BLOCK": 0, "WARN": 1, "REVIEW": 2, "INFO": 3}
-    for f in sorted(report.get("findings") or [], key=lambda f: order.get(f.get("severity"), 9)):
-        title = f.get("plain_title") or f.get("title") or f.get("rule_id", "")
-        note = f.get("plain_fix") or f.get("remediation") or ""
-        dev = "\n".join(x for x in (
-            f"Rule: {f.get('rule_id', '')} · {f.get('category', '')} · {f.get('severity', '')}",
-            f"Policy: {f.get('policy_ref', '')}" if f.get("policy_ref") else "",
-            f"Why it matters: {f['why']}" if f.get("why") else "",
-            f"Found: {f.get('evidence', '')}",
-            "",
-            f"For your developer: {f.get('title', '')}",
-            f.get("remediation", ""),
-        ) if x is not None)
-        rows.append({"run_id": run_id, "type": "POLICY", "device": DEVICE, "activity": title,
-                     "status": SEVERITY_STATUS.get(f.get("severity"), "ℹ️ INFO"), "note": note,
-                     "stacktrace": dev, "rule": f.get("rule_id", "")})
+    for f in sorted_findings(report):
+        rows.append({"run_id": run_id, "type": "POLICY", "device": DEVICE,
+                     "activity": f.get("plain_title") or f.get("title") or f.get("rule_id", ""),
+                     "status": SEVERITY_STATUS.get(f.get("severity"), "ℹ️ INFO"),
+                     "note": f.get("plain_fix") or f.get("remediation") or "",
+                     "stacktrace": developer_text(f), "rule": f.get("rule_id", "")})
     return rows

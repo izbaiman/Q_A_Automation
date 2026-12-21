@@ -684,6 +684,7 @@ def play_policy_check(run_id, apk_path, privacy_url="", package=""):
     except Exception as e:
         report, why = None, f"the policy check failed: {e}"
     if report is None:
+        play_policy.save_failure(run_id, why)
         emit_console(f"Policy check skipped: {why}")
         receive_event_logic({"run_id":run_id, "type":"POLICY", "device":play_policy.DEVICE,
                              "activity":"Google Play verdict", "status":"ℹ️ INFO", "note":f"Not checked: {why}"})
@@ -1412,6 +1413,18 @@ def _play_section(run_id):
             "policies":cov.get("policies"), "cov":cov.get("counts") or {},
             "verified":cov.get("last_verified") or "", "rulebook":rep.get("rulebook_version") or "",
             "privacy":rep.get("qa_privacy_url") or {}}
+
+@app.route("/play_policy/<run_id>")
+@require_auth
+def play_policy_card(run_id):
+    """The Google Play policy card on the dashboard (it also reloads with the page)."""
+    if not RUN_ID_RE.match(run_id) or not _can_view_run(run_id):
+        return jsonify({"error": "Run not found"}), 404
+    rep = play_policy.load(run_id)
+    upload = os.path.join(BASE, f"raw_{run_id}.apk")
+    if rep is None and (not os.path.exists(upload) or time.time() - os.path.getmtime(upload) > 900):
+        return jsonify({"state": "none"})       # an older run, or one from before the check existed
+    return jsonify(play_policy.card(rep))
 
 @app.route("/report/<run_id>")
 @require_auth

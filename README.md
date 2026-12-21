@@ -173,8 +173,10 @@ How it decides:
 
 What you see:
 
-- The dashboard shows a **Google Play verdict** row (Pass / Warn / Block) and one row per finding under the
-  **Policy** filter. **Details** shows the rule, the evidence and the fix for the developer.
+- The dashboard has a **Google Play policy** card above the results: the verdict, the number of blockers, warnings
+  and notes, and each finding with what to do. Click a finding for the rule, the evidence and the developer's fix.
+  It fills in a few seconds after the upload is unpacked, and comes back when you reload the page.
+- The same findings are rows under the **Policy** filter of the results, with a **Google Play verdict** row on top.
 - The report has a **Policy & security** section: the verdict, then each finding with why it matters, what to do,
   and a "For your developer" part.
 - Google Play blockers do not turn a clean device test into FAIL. They are named in the overall verdict.
