@@ -94,6 +94,10 @@ def init_db():
         stable_count  INTEGER DEFAULT 0,
         run_status    TEXT NOT NULL DEFAULT 'RUNNING',
         created_at    TEXT NOT NULL)""")
+    try:        # older databases: the checks each run does ("phone", "policy" or both)
+        cur.execute("ALTER TABLE run_metadata ADD COLUMN checks TEXT NOT NULL DEFAULT 'phone,policy'")
+    except sqlite3.OperationalError:
+        pass
     con.commit(); con.close()
 
 init_db()
@@ -172,17 +176,25 @@ def _set_daily_limit(username, limit):
     con.execute("INSERT OR REPLACE INTO user_limits (username,daily_limit) VALUES(?,?)", (username,limit))
     con.commit(); con.close()
 
-def _record_run(run_id, username, apk_name="unknown.apk"):
+def _record_run(run_id, username, apk_name="unknown.apk", checks="phone,policy"):
     """Store run ownership + initial metadata row."""
     con = _db()
     now = datetime.utcnow().isoformat()
     con.execute("INSERT INTO run_owners (run_id,username,created_at) VALUES(?,?,?)",
         (run_id, username, now))
     con.execute("""INSERT OR REPLACE INTO run_metadata
-        (run_id, username, apk_name, run_status, created_at)
-        VALUES (?, ?, ?, 'RUNNING', ?)""",
-        (run_id, username, apk_name, now))
+        (run_id, username, apk_name, run_status, created_at, checks)
+        VALUES (?, ?, ?, 'RUNNING', ?, ?)""",
+        (run_id, username, apk_name, now, checks))
     con.commit(); con.close()
+
+def _run_checks(run_id):
+    """{"phone": bool, "policy": bool} for a run (runs from before the choice did both)."""
+    con = _db()
+    row = con.execute("SELECT checks FROM run_metadata WHERE run_id=?", (run_id,)).fetchone()
+    con.close()
+    parts = set((row["checks"] if row and row["checks"] else "phone,policy").split(","))
+    return {"phone": "phone" in parts, "policy": "policy" in parts}
 
 def _update_run_pkg(run_id, pkg, activity_count):
     """Called after APK patching to persist package name and activity count."""
@@ -709,7 +721,26 @@ def background_worker():
         options   = task_data.get("options") or {}
         emit_console(f"Processing Run ID: {run_id}")
         result_holder = {}
+        checks    = options.get("checks") or {"phone": True, "policy": True}
+        def policy_only_run():
+            """Google Play policy only: no patching, no phone, no forecast - done in seconds."""
+            emit_console("Google Play policy check only (no phone test asked for).")
+            a = APK(save_path)
+            pkg = a.get_package() or ""
+            _update_run_pkg(run_id, pkg, len(a.get_activities() or []))
+            play_policy_check(run_id, save_path, options.get("privacy_url", ""), pkg)
+            system_event(run_id, "DONE", "Google Play policy check finished. No phone test was asked for.",
+                         activity="DONE")
         def run_pipeline_task():
+            if not checks.get("phone"):
+                try:
+                    policy_only_run(); result_holder["ok"] = True
+                except Exception as e:
+                    emit_console(f"PIPELINE ERROR: {e}")
+                    result_holder["error"] = str(e)
+                    system_event(run_id, "❌ FAIL", f"Pipeline error: {e}", activity="PIPELINE", device="SERVER")
+                    system_event(run_id, "DONE", "Run aborted — see the pipeline error above.", activity="DONE")
+                return
             try:
                 patched_apk, pkg, activities = patch_apk(save_path, run_id)
                 # Persist package info to run_metadata
@@ -720,8 +751,11 @@ def background_worker():
                 # is done once, later, by static_worker.py.
                 a = APK(patched_apk)
                 # The upload itself, not the re-signed copy: re-signing changes the zip layout it checks.
-                threading.Thread(target=play_policy_check, daemon=True,
-                                 args=(run_id, save_path, options.get("privacy_url", ""), pkg)).start()
+                if checks.get("policy"):
+                    threading.Thread(target=play_policy_check, daemon=True,
+                                     args=(run_id, save_path, options.get("privacy_url", ""), pkg)).start()
+                else:
+                    emit_console("Google Play policy check not asked for on this run.")
                 if activities:
                     emit_console("Live profiling runs on the tester's own devices. "
                                  "Static simulation will trigger after benchmarks.")
@@ -1217,6 +1251,11 @@ def run_pipeline():
     privacy_url = (request.form.get("privacy_url") or "").strip()
     bad_url = play_policy.check_url(privacy_url)
     if bad_url: return jsonify({"error":bad_url}), 400
+    asked = request.form.get("checks")         # "phone", "policy" or "phone,policy" (missing: both)
+    asked = {c.strip() for c in (asked if asked is not None else "phone,policy").split(",") if c.strip()}
+    checks = {"phone": "phone" in asked, "policy": "policy" in asked and play_policy.enabled()}
+    if not (checks["phone"] or checks["policy"]):
+        return jsonify({"error": "Choose at least one check: the phone test or the Google Play policy check."}), 400
     run_id    = str(uuid.uuid4())[:8]
     save_path = os.path.join(BASE, f"raw_{run_id}.apk")
     apk_name  = apk.filename or "unknown.apk"
@@ -1226,13 +1265,13 @@ def run_pipeline():
         try: os.remove(save_path)
         except OSError: pass
         return jsonify({"error":problem}), 400
-    _record_run(run_id, username, apk_name)
+    _record_run(run_id, username, apk_name, ",".join(k for k in ("phone", "policy") if checks[k]))
     _increment_usage(username)
     depth   = (request.form.get("depth") or "standard").lower()
     options = {"explore_steps": {"quick":0, "standard":40, "deep":120}.get(depth, 40),
                "activity_scan": True,
                "manual_setup_seconds": 60 if request.form.get("manual_setup") in ("1","on","true") else 0,
-               "privacy_url": privacy_url}
+               "privacy_url": privacy_url, "checks": checks}
     task_queue.put({"run_id":run_id,"save_path":save_path,"username":username,"apk_name":apk_name,
                     "options":options})
     new_used = _get_usage_today(username)
@@ -1360,7 +1399,16 @@ def build_report(run_id):
 
     play = _play_section(run_id)
     play_blockers = (play or {}).get("counts", {}).get("BLOCK", 0)
-    if hard:
+    checks = _run_checks(run_id)
+    if not checks["phone"]:
+        pv = (play or {}).get("verdict")
+        n = (play or {}).get("counts") or {}
+        verdict = {"BLOCK": ("GOOGLE PLAY: BLOCK", "bad", f"{n.get('BLOCK', 0)} Google Play blocker(s): "
+                                                        "the app is likely to be rejected."),
+                   "WARN":  ("GOOGLE PLAY: WARN", "warn", f"No blockers, {n.get('WARN', 0)} warning(s) to review."),
+                   "PASS":  ("GOOGLE PLAY: PASS", "good", "No Google Play policy problems found in the build.")
+                   }.get(pv, ("NOT CHECKED", "info", "The Google Play policy check did not finish."))
+    elif hard:
         verdict = ("FAIL", "bad", f"{len(hard)} problem(s) found on a test phone.")
     elif not live:
         verdict = ("NOT TESTED ON A DEVICE", "info",
@@ -1391,7 +1439,7 @@ def build_report(run_id):
     return {"run_id":run_id, "meta":dict(meta) if meta else {}, "done":done, "verdict":verdict,
             "devices":list(devices.values()), "hard":hard, "direct":direct, "warnings":warnings,
             "screens":screens, "lifecycle":lifecycle, "scan":scan, "install":install, "system":system,
-            "play":play,
+            "play":play, "checks":checks,
             "compat":compat, "compat_total":len(preds), "bench":bench,
             "compat_scope":next((e.get("note","") for e in events
                                  if e.get("activity") == "SIMULATION SCOPE"), "")}
@@ -1417,14 +1465,24 @@ def _play_section(run_id):
 @app.route("/play_policy/<run_id>")
 @require_auth
 def play_policy_card(run_id):
-    """The Google Play policy card on the dashboard (it also reloads with the page)."""
+    """The Google Play policy card and the run summary on the dashboard (both reload with the page)."""
     if not RUN_ID_RE.match(run_id) or not _can_view_run(run_id):
         return jsonify({"error": "Run not found"}), 404
+    con = _db()
+    row = con.execute("""SELECT apk_name, run_status, crash_count, risk_count, stable_count
+                         FROM run_metadata WHERE run_id=?""", (run_id,)).fetchone()
+    con.close()
+    run = {"checks": _run_checks(run_id), "apk_name": row["apk_name"] if row else "",
+           "status": row["run_status"] if row else "",
+           "crash": row["crash_count"] if row else 0, "risk": row["risk_count"] if row else 0,
+           "stable": row["stable_count"] if row else 0}
+    if not run["checks"]["policy"]:
+        return jsonify({"state": "skipped", "run": run})
     rep = play_policy.load(run_id)
     upload = os.path.join(BASE, f"raw_{run_id}.apk")
     if rep is None and (not os.path.exists(upload) or time.time() - os.path.getmtime(upload) > 900):
-        return jsonify({"state": "none"})       # an older run, or one from before the check existed
-    return jsonify(play_policy.card(rep))
+        return jsonify({"state": "none", "run": run})   # an older run, or one from before the check existed
+    return jsonify(dict(play_policy.card(rep), run=run))
 
 @app.route("/report/<run_id>")
 @require_auth

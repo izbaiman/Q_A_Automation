@@ -171,12 +171,17 @@ How it decides:
    show (store listing, Data Safety form, how ads behave on a phone, questions only you can answer) are reported as
    needing your answers, never as passed.
 
+Choosing it per run: under **What to check** in **New test**, tick *Test on a phone*, *Google Play policy*, or both.
+With only *Google Play policy* ticked, no phone is needed, nothing is installed, and the result is ready in seconds.
+Every run uses one of the day's trials, whatever it checks. A run with neither ticked is refused (no trial used).
+
 What you see:
 
-- The dashboard has a **Google Play policy** card above the results: the verdict, the number of blockers, warnings
-  and notes, and each finding with what to do. Click a finding for the rule, the evidence and the developer's fix.
-  It fills in a few seconds after the upload is unpacked, and comes back when you reload the page.
-- The same findings are rows under the **Policy** filter of the results, with a **Google Play verdict** row on top.
+- The summary at the top of the dashboard has a **Google Play policy** tile (Pass / Warn / Block, with the number
+  of blockers, warnings and notes) and a **Security** tile (the `SEC-*` findings). A check that was not asked for
+  says *Not run*.
+- The **Google Play** tab lists each finding with what to do. Click one for the rule, the evidence and the
+  developer's fix. It fills in a few seconds after the upload is unpacked, and comes back when you reload the page.
 - The report has a **Policy & security** section: the verdict, then each finding with why it matters, what to do,
   and a "For your developer" part.
 - Google Play blockers do not turn a clean device test into FAIL. They are named in the overall verdict.
@@ -240,6 +245,9 @@ computer. To run a virtual phone on **your own** computer instead, start the age
 
 - **Apps that need sign-in:** tick *"App needs sign-in — give me 60 s on the phone first"* when uploading,
   then sign in on the phone before the automatic tests start.
+- **The dashboard:** **+ New test** opens the upload form. Below it, the run's summary (phone test, Google Play,
+  security), then the tabs *Phone test*, *Google Play* and *Log*. **Phone** (top right) opens the virtual phone
+  and your connected devices in a side panel.
 - **Test depth:** *Quick* (~2 min) skips exploration. *Standard* (~5 min, 40 taps) and *Deep* (~12 min, 120 taps)
   tap through the app.
 - Only single `.apk` files can be tested. Build a universal APK from an app bundle before uploading.
