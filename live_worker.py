@@ -74,7 +74,8 @@ def main():
     # One benchmark per run (peak across all devices) triggers the static simulation.
     try:
         resp = requests.post(BENCHMARK_URL, headers=HEADERS, timeout=10, json={
-            "run_id": RUN_ID, "peak_ram": peak_ram, "peak_cpu": peak_cpu})
+            "run_id": RUN_ID, "peak_ram": peak_ram, "peak_cpu": peak_cpu,
+            "references": runner.reference_list() if devices else []})
         print(f"[BENCHMARK] {peak_ram:.1f}MB / {peak_cpu:.1f}% -> HTTP {resp.status_code}")
     except Exception as e:
         # The server starts the static simulation itself once this process exits.

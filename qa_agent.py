@@ -523,7 +523,8 @@ RISKY = re.compile(r"\b(delete|remove|erase|wipe|pay|buy|purchase|subscribe|chec
                    r"upgrade|trial|restore purchases?)\b|[$\u20ac\u00a3\u20b9]\s?\d", re.I)
 BOUNDS_RE = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 UI_DUMP = "/data/local/tmp/qa_ui.xml"
-MAX_SHOTS_PER_DEVICE = 60
+MAX_SHOTS_PER_DEVICE = 120
+MAX_ELEMENTS = 40                       # buttons per screen the explorer will try
 SLOW_COLD_START_MS = 5000
 
 
@@ -712,7 +713,9 @@ def parse_ui(xml_text):
         label_count[r["label"]] = label_count.get(r["label"], 0) + 1
     elements, by_key = [], {}
     for r in raw:                                   # document order => stable numbering
-        base = f"{r['rid']}|{r['cls']}|{r['label']}"
+        # Numbers in a label change between visits (clock, counters, "3 items"): leave them out of
+        # the key, or a button seen before looks new and a button still to try looks gone.
+        base = f"{r['rid']}|{r['cls']}|{re.sub(r'[0-9]+', '#', r['label'])}"
         seen[base] = seen.get(base, 0) + 1
         # Long lists: a few rows are enough, not every one of them
         group = (r["rid"], r["cls"]) if r["rid"] else (r["cls"], re.sub(r"[0-9]+", "#", r["label"]))
@@ -730,7 +733,12 @@ def parse_ui(xml_text):
     for e in elements:
         e["crowd"] = per_group[e.pop("group")] >= 4
     elements.sort(key=lambda e: (e["y"], e["x"]))
-    elements = elements[:25]
+    if len(elements) > MAX_ELEMENTS:
+        # Keep the bars at the top and bottom (tabs, bottom navigation, toolbar actions): they lead to
+        # the rest of the app. Cutting the list top to bottom used to drop the bottom navigation first.
+        edge = [e for e in elements if height and (e["y"] < height * 0.14 or e["y"] > height * 0.86)]
+        middle = [e for e in elements if e not in edge][:max(0, MAX_ELEMENTS - len(edge))]
+        elements = sorted(edge[:MAX_ELEMENTS] + middle, key=lambda e: (e["y"], e["x"]))
     # Which screen is this? The set of buttons on it; for button-less screens, its texts.
     basis = sorted(marks) + titles
     return {"package": max(pkgs, key=pkgs.get) if pkgs else "", "elements": elements,
@@ -778,7 +786,7 @@ class DeviceRunner:
         self.keep_app = keep_app
         options = options or {}
         # How many taps the explorer may spend walking through the app (0 = do not explore)
-        self.explore_steps = max(0, min(int(options.get("explore_steps", 40) or 0), 300))
+        self.explore_steps = max(0, min(int(options.get("explore_steps", 150) or 0), 1000))
         # Launch every activity directly as well (the original test)
         self.activity_scan = bool(options.get("activity_scan", True))
         # Pause so the tester can sign in on the phone before the automatic part starts
@@ -790,6 +798,7 @@ class DeviceRunner:
         self._phase = {}                      # device -> which check is running
         self._peaks = {}                      # device -> [ram_mb, cpu_pct]
         self._launcher = {}
+        self.references = {}                  # device -> its specs and what the test measured (for the forecast)
 
     # ---- helpers -------------------------------------------------------
 
@@ -805,6 +814,13 @@ class DeviceRunner:
                 event[k] = v
         if "TESTING" not in status:
             log(f"  {device}: {activity} -> {ascii_only(status)}  {ascii_only(note)[:110]}")
+        ref = self.references.get(device)
+        if ref is not None and type_ == "LIVE":
+            up = status.upper()
+            if "CRASH" in up or "FAIL" in up:
+                ref["crashes"] += 1
+            elif "ANR" in up:
+                ref["anrs"] += 1
         try:
             self._emit_raw(event)
         except Exception as e:
@@ -1019,6 +1035,10 @@ class DeviceRunner:
 
         self.emit(device, "INSTALL", "✅ PROFILED", f"Installed {pkg} successfully")
         self._sys_pid[device] = self.system_pid(device)
+        try:
+            self.references[device] = self.device_specs(device)
+        except Exception as e:
+            log(f"  (could not read the phone's specs: {e})")
 
         try:
             # 0) optional: let the tester sign in by hand before the automatic part
@@ -1070,6 +1090,47 @@ class DeviceRunner:
                 self.adb.run(device, ["uninstall", pkg])
         peak = self._peaks.get(device, [0.0, 0.0])
         return peak[0], peak[1]
+
+    # ---- what the forecast needs to know about the tested phone -------------
+
+    def device_specs(self, device):
+        """The tested phone's hardware, so the forecast can scale what was measured here to other phones."""
+        info = self.adb.describe(device)
+        # One KEY=value line each, so a value the phone does not give (e.g. a hidden CPU clock) shifts nothing
+        out = self.adb.shell(device, (
+            'echo "ABIS=$(getprop ro.product.cpu.abilist)"; echo "QEMU=$(getprop ro.kernel.qemu)"; '
+            'echo "HW=$(getprop ro.hardware)"; echo "SOC=$(getprop ro.soc.model)"; '
+            'echo "MEM=$(grep MemTotal /proc/meminfo)"; '
+            'echo "CORES=$(ls -d /sys/devices/system/cpu/cpu[0-9]* 2>/dev/null | wc -l)"; '
+            'echo "FREQ=$(cat /sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq 2>/dev/null | sort -n | tail -1)"; '
+            'echo "SIZE=$(wm size | tail -1)"'), timeout=20)
+        kv = dict(l.strip().split("=", 1) for l in out.splitlines() if "=" in l)
+        mem = re.search(r"(\d+)", kv.get("MEM", ""))
+        cores = re.search(r"^(\d+)$", kv.get("CORES", "").strip())
+        freq = re.search(r"^(\d+)$", kv.get("FREQ", "").strip())
+        size = re.search(r"(\d+)x(\d+)", kv.get("SIZE", ""))
+        hw = kv.get("HW", "").lower()
+        return {
+            "brand": info.get("brand", ""), "model": info.get("model", ""),
+            "sdk": int(info["sdk"]) if str(info.get("sdk", "")).isdigit() else None,
+            "abis": [a for a in kv.get("ABIS", "").split(",") if a],
+            "emulator": kv.get("QEMU") == "1" or hw in ("ranchu", "goldfish")
+                        or "sdk_gphone" in info.get("model", "").lower(),
+            "soc": kv.get("SOC", ""),
+            "ram_mb": round(int(mem.group(1)) / 1024) if mem else None,
+            "cores": int(cores.group(1)) if cores else None,
+            "cpu_mhz": round(int(freq.group(1)) / 1000) if freq else None,
+            "width": int(size.group(1)) if size else None, "height": int(size.group(2)) if size else None,
+            "cold_start_ms": None, "peak_ram_mb": 0.0, "peak_cpu_pct": 0.0, "crashes": 0, "anrs": 0,
+        }
+
+    def reference_list(self):
+        """Specs + measurements of every tested phone, sent to the server with the results."""
+        out = []
+        for device, ref in self.references.items():
+            peak = self._peaks.get(device, [0.0, 0.0])
+            out.append(dict(ref, peak_ram_mb=round(peak[0], 1), peak_cpu_pct=round(peak[1], 1)))
+        return out
 
     # ---- screen helpers --------------------------------------------------
 
@@ -1243,6 +1304,8 @@ class DeviceRunner:
             return
         m = re.search(r"TotalTime:\s*(\d+)", out)
         ms = int(m.group(1)) if m else None
+        if ms and device in self.references:
+            self.references[device]["cold_start_ms"] = ms
         shot = self.capture(device)
         if ms is None:
             status, note = "✅ OK", "App launched"
@@ -1462,13 +1525,21 @@ class DeviceRunner:
 
             # next thing on this screen that has not been tried yet (and is still visible)
             target = None
+            later = []
             while screen["todo"]:
                 cand = screen["todo"].pop(0)
-                if cand["key"] in ui["by_key"] and tapped.get((activity, cand["key"]), 0) < 6 \
-                        and (activity, cand["kind"]) not in leavers \
-                        and dull.get((activity, cand["family"]), 0) < 2:
+                if tapped.get((activity, cand["key"]), 0) >= 6 or (activity, cand["kind"]) in leavers \
+                        or dull.get((activity, cand["family"]), 0) >= 2:
+                    continue
+                if cand["key"] in ui["by_key"]:
                     target = ui["by_key"][cand["key"]]
                     break
+                # Not on screen right now (a dialog or the keyboard covers it, the list moved, it is
+                # still loading): keep it for a later visit instead of giving it up for good.
+                cand["missed"] = cand.get("missed", 0) + 1
+                if cand["missed"] < 3:
+                    later.append(cand)
+            screen["todo"].extend(later)
             if target is None:
                 if not ui["elements"] and not ui["skipped"] and screen["waits"] < 8:
                     # Splash / loading screen: nothing to tap yet, let it move on by itself
@@ -1535,6 +1606,17 @@ class DeviceRunner:
             note += f". {ads} full-screen ad(s) appeared and were closed"
         if never_tapped:
             note += f". Not tapped on purpose: {', '.join(sorted(never_tapped)[:8])}"
+        left = sum(len(s["todo"]) for s in screens.values())
+        unfinished = sum(1 for s in screens.values() if s["todo"])
+        if left:
+            why = ("the tap limit was reached" if taps >= max_taps else
+                   "the time limit was reached" if time.time() - started >= budget else
+                   "the app kept crashing" if crashes >= 6 else
+                   "the explorer could not get back to them")
+            note += (f". Stopped with {left} button(s) on {unfinished} screen(s) not tried yet: {why}"
+                     + (" - choose Deep to explore further" if taps >= max_taps else ""))
+        else:
+            note += ". Every reachable button was tried"
         self._phase[device] = "explore_summary"
         self.emit(device, "EXPLORE", "INFO", note,
                   extra={"metrics": {"screens": len(screens), "taps": taps,
@@ -1665,9 +1747,9 @@ class Server:
                 time.sleep(1 + attempt)
         raise last
 
-    def complete(self, run_id, peak_ram, peak_cpu, devices_tested, error=None):
+    def complete(self, run_id, peak_ram, peak_cpu, devices_tested, error=None, references=None):
         body = {"run_id": run_id, "peak_ram": peak_ram, "peak_cpu": peak_cpu,
-                "devices_tested": devices_tested, "error": error}
+                "devices_tested": devices_tested, "error": error, "references": references or []}
         last = None
         for attempt in range(5):
             try:
@@ -1813,6 +1895,7 @@ class Agent:
         apk_path = os.path.join(workdir, f"{run_id}.apk")
         peak_ram = peak_cpu = 0.0
         error = None
+        runner = None
         live_done = threading.Event()
         try:
             log("Downloading prepared APK from server...")
@@ -1843,7 +1926,8 @@ class Agent:
             log(f"=== Run {run_id} stopped: the server no longer has it (it was restarted or stopped "
                 f"waiting). Start the run again from the dashboard. ===")
             return
-        self.server.complete(run_id, peak_ram, peak_cpu, len(serials), error=error)
+        self.server.complete(run_id, peak_ram, peak_cpu, len(serials), error=error,
+                             references=runner.reference_list() if runner else [])
         log(f"=== Run {run_id} finished on {len(serials)} device(s): "
             f"peak {peak_ram:.1f} MB RAM / {peak_cpu:.1f}% CPU. Waiting for the next run. ===")
 

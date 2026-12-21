@@ -44,6 +44,30 @@ what the report flags.
 > The compatibility forecast is an estimate from phone specifications. Nothing is run on those phones.
 > Only the device tests are real.
 
+### How the forecast decides, and how sure it is
+
+Every forecast row starts with how sure it is:
+
+- **Tested**: this model (or a regional variant of it) was tested in this run, so its real result is shown.
+- **Certain**: a hard requirement the phone does not meet. Its Android version is below the app's `minSdk`;
+  Android 14+ refuses the app because its `targetSdk` is too old (below 23, or below 24 on Android 15); or the
+  app's native code does not run on the chip (64-bit-only code on a 32-bit CPU, 32-bit-only code on chips that
+  run only 64-bit apps, such as Tensor G2+, Snapdragon 8 Gen 3 and Dimensity 9300, or x86-only code on ARM).
+- **From the real test**: scaled from what the QA Agent measured on the tested phone. It reads that phone's
+  RAM, CPU clock and cores, screen size and Android version, then scales the memory used (a little more on
+  bigger screens), the busiest CPU load and the cold start time to each model's speed. Speed per core
+  allows for newer cores doing more per MHz (about 10% a year, from the release year).
+- **Estimate**: only the build and the specifications were available (no phone tested, or the value was
+  not measurable).
+
+A real phone is preferred as the reference. On an emulator, memory is still measured, but its CPU says
+nothing about real phones, so CPU and start-up use the specification rules. Crashes found in the real test
+are bugs that most likely happen on every phone. The forecast's scope note says so, rather than repeating
+them in every row.
+
+`mobile.csv` lists each phone's **launch** Android version and ends in 2023. Phones updated since then can
+behave differently, which the forecast cannot know.
+
 ---
 
 ## Project layout
@@ -254,8 +278,9 @@ computer. To run a virtual phone on **your own** computer instead, start the age
   left or double-click it to hide the form (**+ New test** brings it back).
 - **The phone card** can be dragged by its title bar anywhere in the window; double-click the title bar to put it
   back. **–** makes it small, **✕** hides it (the **Phone** button brings it back). The page remembers all of this.
-- **Test depth:** *Quick* (~2 min) skips exploration. *Standard* (~5 min, 40 taps) and *Deep* (~12 min, 120 taps)
-  tap through the app.
+- **Test depth:** *Quick* (~2 min) skips exploration. *Standard* (~10 min, up to 150 taps) and *Deep* (up to ~30 min,
+  up to 400 taps) tap through the app. Exploration ends sooner when every reachable button has been tried; the
+  exploration summary says whether it finished or how many buttons were left untried and why.
 - Only single `.apk` files can be tested. Build a universal APK from an app bundle before uploading.
 
 ---

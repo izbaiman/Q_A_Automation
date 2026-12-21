@@ -181,6 +181,31 @@
                         font-size:.76rem; font-weight:650; color:#fff; cursor:default; outline:none; transition:filter .12s; }
         .seg-bar .blk:hover, .seg-bar .blk:focus-visible { filter:brightness(.92); box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--primary-line); }
         .seg-bar .blk.dark { color:#0b0b0b; }
+        .seg-bar .blk { cursor:pointer; }
+        .seg-bar.has-sel .blk:not(.sel) { opacity:.35; }
+        .seg-bar .blk.sel { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--primary); }
+        .seg-legend button { border:0; background:none; padding:2px 6px; margin:-2px -6px; border-radius:6px; color:inherit; font:inherit; cursor:pointer; }
+        .seg-legend button:hover { background:#f1f4f9; color:var(--ink); }
+        .seg-legend button.sel { background:var(--primary-soft); color:var(--primary); font-weight:600; }
+        .chart-table td.pick { cursor:pointer; color:var(--primary); text-decoration:underline dotted; }
+        .chart-table td.pick.sel { font-weight:700; }
+        /* clickable numbers inside the summary tiles */
+        .tile .pick { cursor:pointer; border-radius:5px; padding:1px 3px; margin:0 -3px; }
+        .tile .pick:hover { background:var(--primary-soft); color:var(--primary); }
+        .tile .pick:hover b { color:var(--primary); }
+        .tile .pick.sel { background:var(--primary-soft); color:var(--primary); }
+        .tile.sel { border-color:var(--primary); }
+        /* what the result list is filtered to */
+        .filter-note { display:none; align-items:center; gap:10px; padding:8px 16px; font-size:.8rem; color:var(--ink-2);
+                       background:var(--primary-soft); border-bottom:1px solid var(--line-2); }
+        .filter-note.on { display:flex; }
+        .filter-note button { border:0; background:none; color:var(--primary); font-weight:600; padding:0; cursor:pointer; }
+        .play-counts > div.pick { cursor:pointer; border-radius:10px; transition:box-shadow .12s, background .12s; }
+        .play-counts > div.pick:hover { background:#f1f4f9; }
+        .play-counts > div.pick.sel { box-shadow:inset 0 0 0 2px var(--primary); }
+        .play-filters { display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
+        .play-filters button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:3px 11px; font-size:.78rem; font-weight:600; color:var(--muted); cursor:pointer; }
+        .play-filters button.sel { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
         .seg-bar .empty { flex:1; height:28px; border-radius:4px; background:#f1f4f9; display:flex; align-items:center; padding-left:10px; font-size:.78rem; color:var(--faint); }
         .seg-legend { display:flex; gap:16px; flex-wrap:wrap; margin:6px 0 0 124px; font-size:.76rem; color:var(--muted); }
         .seg-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
@@ -466,7 +491,7 @@
                                         <input type="radio" name="depth" value="standard" id="d-standard" checked><label for="d-standard">Standard</label>
                                         <input type="radio" name="depth" value="deep" id="d-deep"><label for="d-deep">Deep</label>
                                     </div>
-                                    <span class="small-note" id="depthHint">~5 min · taps through the app (40 taps)</span>
+                                    <span class="small-note" id="depthHint">~10 min · taps through the app (up to 150 taps)</span>
                                     <div class="form-check m-0">
                                         <input class="form-check-input" type="checkbox" name="manual_setup" value="1" id="manualSetup">
                                         <label class="form-check-label" for="manualSetup">App needs sign-in: give me 60 s on the phone first</label>
@@ -509,22 +534,22 @@
         </div>
 
         <div class="tiles">
-            <div class="tile" id="tilePhone" onclick="showTab('phone')">
+            <div class="tile" id="tilePhone" onclick="focusResults('phone', 'ALL')" title="Show all phone results">
                 <div class="tl">Phone test</div>
                 <div class="tv" id="tilePhoneV">—</div>
                 <div class="ts stats" id="tilePhoneS">
-                    <b id="stat-live">0</b><span></span> device(s) ·
-                    <b id="stat-crashes">0</b><span></span> failure(s) ·
-                    <b id="stat-risks">0</b><span></span> warning(s) ·
-                    <b id="stat-stable">0</b><span></span> passed
+                    <span class="pick" data-view="phone" data-f="LIVE" title="Show results from the phones"><b id="stat-live">0</b><span></span> device(s)</span> ·
+                    <span class="pick" data-view="phone" data-f="CRASH" title="Show only failures"><b id="stat-crashes">0</b><span></span> failure(s)</span> ·
+                    <span class="pick" data-view="phone" data-f="WARN" title="Show only warnings"><b id="stat-risks">0</b><span></span> warning(s)</span> ·
+                    <span class="pick" data-view="phone" data-f="STABLE" title="Show only passed checks"><b id="stat-stable">0</b><span></span> passed</span>
                 </div>
             </div>
-            <div class="tile" id="tilePlay" onclick="showTab('play')">
+            <div class="tile" id="tilePlay" onclick="focusResults('play', 'ALL')" title="Show all Google Play findings">
                 <div class="tl">Google Play policy</div>
                 <div class="tv" id="tilePlayV">—</div>
                 <div class="ts" id="tilePlayS">Not checked yet</div>
             </div>
-            <div class="tile" id="tileSec" onclick="showTab('play')">
+            <div class="tile" id="tileSec" onclick="focusResults('play', 'SEC')" title="Show only the security findings">
                 <div class="tl">Security</div>
                 <div class="tv" id="tileSecV">—</div>
                 <div class="ts" id="tileSecS">Backup, network settings, exported screens, permissions</div>
@@ -561,9 +586,11 @@
                     </ul>
                     <div class="search-box">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                        <input type="text" id="logSearch" class="form-control" placeholder="Search results" onkeyup="searchTable()">
+                        <input type="text" id="logSearch" class="form-control" placeholder="Search results" oninput="searchTable()">
                     </div>
                 </div>
+                <div class="filter-note" id="phoneFilterNote" aria-live="polite"><span id="phoneFilterText"></span>
+                    <button onclick="clearPhoneFilter()">Clear filter</button></div>
                 <div class="log-box">
                     <table class="table mb-0" id="mainTable">
                         <thead><tr><th style="width:32%">Check</th><th style="width:16%">Result</th><th>Details</th></tr></thead>
@@ -713,7 +740,7 @@ function showApp(username, isAdmin, trialsToday, dailyLimit) {
     }
     startAgentWatch();
     toggleNewTest(localStorage.getItem("qa_side") !== "hidden");
-    if (currentRunId) { setRunHeader("loading"); loadPlayCard(currentRunId); }
+    if (currentRunId) { setRunHeader("loading"); loadPlayCard(currentRunId); loadRunEvents(currentRunId); }
 }
 
 // ============================================================
@@ -984,10 +1011,8 @@ async function viewRunEvents(runId, apkName) {
         if (!resp.ok) { alert("Could not load events for this run."); return; }
         const events = await resp.json();
 
-        const crashes = events.filter(e => {
-            const s = (e.status || "").toUpperCase();
-            return s.includes("CRASH") || s.includes("FAIL") || s.includes("ERROR") || s.includes("ANR");
-        });
+        // The same rule as the "failure(s)" count on the dashboard and in the report
+        const crashes = events.filter(e => ["LIVE","PREDICTION"].includes(e.type) && classifyStatus(e.status) === "CRASH");
 
         if (crashes.length === 0) {
             alert(`Run ${runId}\nAPK: ${apkName}\n\nNo crashes or failures recorded in this run.`);
@@ -1075,23 +1100,28 @@ function statusToClass(rawStatus) {
 }
 
 function classifyStatus(rawStatus) {
-    const s = rawStatus.toUpperCase();
-    if (s.includes("STABLE") || s.includes("OK") || s.includes("PROFILED") || s.includes("SUCCESS")) return "STABLE";
-    if (s.includes("THERMAL"))  return "THERMAL";
-    if (s.includes("ANR"))      return "ANR";
+    // Same order as the server's _classify_event_status, so the counts here match the report:
+    // a failure word wins over a pass word.
+    const s = (rawStatus || "").toUpperCase();
     if (s.includes("CRASH") || s.includes("FAIL") || s.includes("ERROR") ||
         s.includes("ARCH MISMATCH") || s.includes("INCOMPATIBLE") ||
-        s.includes("VIOLATION") || s.includes("LOW RAM")) return "CRASH";
+        s.includes("VIOLATION") || s.includes("LOW RAM") || s.includes("BLOCKED")) return "CRASH";
+    if (s.includes("THERMAL"))  return "THERMAL";
+    if (s.includes("ANR"))      return "ANR";
     if (s.includes("LAG") || s.includes("WARNING") || s.includes("RISK") ||
         s.includes("DRAIN") || s.includes("GC") || s.includes("STUTTER") ||
-        s.includes("FREEZE") || s.includes("MISSING")) return "WARN";
+        s.includes("FREEZE") || s.includes("MISSING") || s.includes("SLOW")) return "WARN";
+    if (s.includes("STABLE") || s.includes("OK") || s.includes("PROFILED") || s.includes("SUCCESS")) return "STABLE";
     return "OTHER";
 }
 
-socket.on("update", data => {
+socket.on("update", data => addEvent(data, false));
+
+function addEvent(data, replay) {
+    data.status = data.status || "";
     // Several testers now run at the same time on their own devices: show only my run.
     // (An admin who has not started a run of their own keeps the live view of everything.)
-    if (data.run_id && data.run_id !== currentRunId && !(getIsAdmin() && !currentRunId)) return;
+    if (!replay && data.run_id && data.run_id !== currentRunId && !(getIsAdmin() && !currentRunId)) return;
 
     if (data.type === "POLICY") {                  // shown on the Google Play tab, not in the phone results
         if (data.device === "Policy check" && data.run_id) {
@@ -1107,8 +1137,7 @@ socket.on("update", data => {
         document.getElementById("submitBtn").dataset.busy = "";
         document.getElementById("reportBtn").disabled  = false;
         run.done = true;
-        updateSummary();
-        consoleLog("Test finished. Open the report for the full pass/fail summary.");
+        if (!replay) { updateSummary(); consoleLog("Test finished. Open the report for the full pass/fail summary."); }
     }
 
     const bucket   = classifyStatus(data.status);
@@ -1120,7 +1149,9 @@ socket.on("update", data => {
         document.getElementById("stat-live").innerText = stats.live;
     }
 
-    const skip = ["TESTING","INFO","START","BUSY","SKIPPED","QUEUED","FILTER"]
+    // Counted exactly like the server counts them (receive_event_logic): phone and forecast rows only
+    const skip = !["LIVE","PREDICTION"].includes(data.type) ||
+                 ["TESTING","INFO","START","BUSY","SKIPPED","QUEUED","FILTER","POLICY"]
                     .some(k => data.status.toUpperCase().includes(k));
     if (!skip) {
         if (bucket === "CRASH")                           { stats.crash++;  document.getElementById("stat-crashes").innerText = stats.crash; }
@@ -1132,13 +1163,16 @@ socket.on("update", data => {
     document.getElementById("emptyState").style.display = "none";
     document.getElementById("totalLogs").innerText = stats.count;
     if (!run.started && data.type === "LIVE") run.started = true;
-    updateSummary();
+    if (!replay) updateSummary();
 
     const activity = data.activity || (data.type === "PREDICTION" ? "Static Simulation" : "System");
     const hasCrash = bucket === "CRASH" || bucket === "ANR";
     const row = document.createElement("tr");
     row.className = `log-row type-${data.type} bucket-${bucket}`;
     row.dataset.rawStatus = data.status;
+    // The same grouping the counts in the tiles and the chart use, so a filter shows exactly those rows
+    row.dataset.cat = skip ? "" : bucket === "CRASH" ? "CRASH"
+                    : ["WARN","ANR","THERMAL"].includes(bucket) ? "WARN" : bucket === "STABLE" ? "STABLE" : "";
 
     // Build the observation cell — stacktrace opens in modal instead of inline collapse
     let observationCell = `<div class="note">${escHtml(data.note || "")}</div>`;
@@ -1176,8 +1210,26 @@ socket.on("update", data => {
         const predictions = tbody.getElementsByClassName("type-PREDICTION");
         (predictions.length ? predictions[predictions.length - 1] : tbody.lastChild).remove();
     }
-    applyActiveFilter();
-});
+    if (!replay) applyActiveFilter();
+}
+
+// After a page reload the counts come back from the server but the rows did not, so picking
+// "failures" showed an empty list. Load the run's rows again and rebuild the counts from them.
+async function loadRunEvents(runId) {
+    try {
+        const r = await fetch(`/run_events/${encodeURIComponent(runId)}`, { headers: {"X-Auth-Token": getToken()} });
+        if (!r.ok || runId !== currentRunId) return;
+        const events = await r.json();
+        if (!events.length || runId !== currentRunId) return;
+        document.getElementById("logTable").innerHTML = "";
+        trackedDevices.clear();
+        Object.assign(stats, { count: 0, crash: 0, risks: 0, stable: 0, live: 0 });
+        ["stat-crashes", "stat-risks", "stat-stable", "stat-live"].forEach(id => document.getElementById(id).innerText = 0);
+        events.forEach(e => addEvent(e, true));
+        updateSummary();
+        applyActiveFilter();
+    } catch (e) { /* the report still has them */ }
+}
 
 socket.on("console_log", data => consoleLog(data.msg));
 
@@ -1316,8 +1368,9 @@ function updateSummary() {
         const n = c.counts || {};
         const look = { BLOCK: ["t-bad", "Block"], WARN: ["t-warn", "Warn"], PASS: ["t-good", "Pass"] }[c.verdict] || ["", c.verdict];
         setTile("tilePlay", look[0], look[1],
-            [plural(n.BLOCK || 0, "blocker", "blockers"), plural(n.WARN || 0, "warning", "warnings"),
-             plural((n.INFO || 0) + (n.REVIEW || 0), "note", "notes")].map(t => t.replace(/^(\d+)/, "<b>$1</b>")).join(" · "));
+            [["BLOCK", plural(n.BLOCK || 0, "blocker", "blockers")], ["WARN", plural(n.WARN || 0, "warning", "warnings")],
+             ["NOTE", plural((n.INFO || 0) + (n.REVIEW || 0), "note", "notes")]]
+                .map(([f, t]) => `<span class="pick" tabindex="0" data-view="play" data-f="${f}">${t.replace(/^(\d+)/, "<b>$1</b>")}</span>`).join(" · "));
         const sec = (c.findings || []).filter(f => /^SEC-/.test(f.rule));
         setTile("tileSec", sec.length ? "t-warn" : "t-good", sec.length ? plural(sec.length, "note", "notes") : "No issues",
             sec.length ? sec.map(f => escHtml(f.title)).slice(0, 2).join(" · ") + (sec.length > 2 ? " …" : "")
@@ -1395,6 +1448,7 @@ function newTestClicked() {
 function showTab(name) {
     document.querySelectorAll("#mainTabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
     document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
+    markSelections();
 }
 // ---- the phone card: docked in the right column, or dragged anywhere inside the window ----
 const phoneCard = document.getElementById("phoneCard");
@@ -1486,12 +1540,12 @@ function renderSummaryChart() {
     const c = run.play, n = (c && c.counts) || {};
     const rows = [];
     if (currentRunId && run.phone)
-        rows.push({ name: "Phone test", parts: [
+        rows.push({ name: "Phone test", view: "phone", parts: [
             { k: "fail", label: "Failures", v: stats.crash }, { k: "warn", label: "Warnings", v: stats.risks },
             { k: "pass", label: "Passed", v: stats.stable }],
             empty: run.done ? "No phone results were recorded" : "Waiting for phone results…" });
     if (currentRunId && run.policy)
-        rows.push({ name: "Google Play", parts: [
+        rows.push({ name: "Google Play", view: "play", parts: [
             { k: "fail", label: "Blockers", v: n.BLOCK || 0 }, { k: "warn", label: "Warnings", v: n.WARN || 0 },
             { k: "note", label: "Notes", v: (n.INFO || 0) + (n.REVIEW || 0) }],
             empty: c && c.state === "done" ? "No policy problems found" : "Checking…" });
@@ -1506,18 +1560,22 @@ function renderSummaryChart() {
         const total = r.parts.reduce((a, p) => a + p.v, 0);
         const blocks = total ? r.parts.filter(p => p.v > 0).map(p => {
             const share = Math.round(p.v / total * 100);
-            const tip = `${r.name} · ${p.label}: ${p.v} (${share}%)`;
+            const tip = `${r.name} · ${p.label}: ${p.v} (${share}%) · click to show them`;
             return `<span class="blk ${p.k === "warn" ? "dark" : ""}" style="flex:${p.v} 1 0;background:${CHART_COLORS[p.k]}"
-                          tabindex="0" aria-label="${escHtml(tip)}" data-tip="${escHtml(tip)}">${p.v / total >= 0.08 ? p.v : ""}</span>`;
+                          role="button" tabindex="0" aria-label="${escHtml(tip)}" data-tip="${escHtml(tip)}"
+                          data-view="${r.view}" data-f="${CHART_TO_FILTER[r.view][p.k]}">${p.v / total >= 0.08 ? p.v : ""}</span>`;
         }).join("") : `<span class="empty">${escHtml(r.empty)}</span>`;
         return `<div class="seg-row"><span class="seg-name">${r.name}</span>
-                    <div class="seg-bar" role="img" aria-label="${escHtml(r.name + ": " + r.parts.map(p => p.label + " " + p.v).join(", "))}">${blocks}</div>
+                    <div class="seg-bar" aria-label="${escHtml(r.name + ": " + r.parts.map(p => p.label + " " + p.v).join(", "))}">${blocks}</div>
                     <span class="seg-total">${total} ${r.name === "Phone test" ? (total === 1 ? "check" : "checks") : (total === 1 ? "finding" : "findings")}</span></div>
-                <div class="seg-legend">${r.parts.map(p => `<span><i style="background:${CHART_COLORS[p.k]}"></i>${p.label}</span>`).join("")}</div>`;
+                <div class="seg-legend">${r.parts.map(p => `<button type="button" data-view="${r.view}" data-f="${CHART_TO_FILTER[r.view][p.k]}"
+                    title="Show only ${escHtml(p.label.toLowerCase())}"><i style="background:${CHART_COLORS[p.k]}"></i>${p.label} ${p.v}</button>`).join("")}</div>`;
     }).join("");
     document.getElementById("chartTable").innerHTML =
         `<tr><th>Check</th>${["", "", ""].map((_, i) => "<th>" + rows[0].parts[i].label + (rows[1] ? " / " + rows[1].parts[i].label : "") + "</th>").join("")}</tr>` +
-        rows.map(r => `<tr><td>${r.name}</td>${r.parts.map(p => `<td>${p.v}</td>`).join("")}</tr>`).join("");
+        rows.map(r => `<tr><td>${r.name}</td>${r.parts.map(p =>
+            `<td class="pick" tabindex="0" data-view="${r.view}" data-f="${CHART_TO_FILTER[r.view][p.k]}">${p.v}</td>`).join("")}</tr>`).join("");
+    markSelections();
 }
 function toggleChartTable() {
     const t = document.getElementById("chartTable"), show = t.style.display === "none";
@@ -1606,22 +1664,44 @@ function renderPlayCard(c) {
     const priv = c.privacy && c.privacy.url
         ? `Privacy policy checked: ${escHtml(c.privacy.url)}${c.privacy.source ? " (" + escHtml(c.privacy.source) + ")" : ""}.`
         : "No privacy policy link given: add it in the upload box next time.";
+    const sec = playFindings.filter(f => findingMatches(f, "SEC")).length;
+    const box = (f, cls, v, one, many, tip) =>
+        `<div class="pick ${cls}" role="button" tabindex="0" data-view="play" data-f="${f}" title="${tip}"><b>${v}</b>${v === 1 ? one : many}</div>`;
+    body.innerHTML = `
+        <div class="play-counts">
+            ${box("BLOCK", "c-bad", n.BLOCK || 0, "blocker", "blockers", "Show only blockers")}
+            ${box("WARN", "c-warn", n.WARN || 0, "warning", "warnings", "Show only warnings")}
+            ${box("NOTE", "", notes, "note", "notes", "Show only notes")}
+            ${box("SEC", "", sec, "security note", "security notes", "Show only security findings")}
+            ${c.open ? `<div><b>${c.open}</b>of ${c.policies} policies need your answers</div>` : ""}
+        </div>
+        ${playFindings.length ? `<div class="play-filters" role="group" aria-label="Filter findings">
+            ${["ALL", "BLOCK", "WARN", "NOTE", "SEC"].map(f => `<button type="button" data-view="play" data-f="${f}">${f === "ALL" ? "All" : PLAY_FILTER_NAMES[f]}
+                ${playFindings.filter(x => findingMatches(x, f)).length}</button>`).join("")}</div>
+            <div id="playList"></div>`
+            : '<div class="mt-3" style="color:var(--ok)">No policy problems found in the build.</div>'}
+        <div class="small-note mt-3">${priv} The store listing, Data Safety form and ads on a phone are not checked here.</div>`;
+    renderPlayList();
+    markSelections();
+}
+
+var playShowAll = false;
+function renderPlayList() {
+    const list = document.getElementById("playList");
+    if (!list) return;
     const shown = 6;
-    const item = (f, i) => `<li onclick="openPlayFinding(${i})" ${i >= shown ? 'class="more" style="display:none"' : ""}>
+    const hits = playFindings.map((f, i) => [f, i]).filter(([f]) => findingMatches(f, playFilter));
+    const item = ([f, i], k) => `<li onclick="openPlayFinding(${i})" ${k >= shown && !playShowAll ? 'style="display:none"' : ""}>
             <span class="sev sev-${escHtml(f.severity)}">${escHtml(f.severity)}</span>
             <div><div class="pt">${escHtml(f.title)}</div><div class="pf">${escHtml(f.fix)}</div></div>
             <span class="rid">${escHtml(f.rule)}</span></li>`;
-    body.innerHTML = `
-        <div class="play-counts">
-            <div class="c-bad"><b>${n.BLOCK || 0}</b>${n.BLOCK === 1 ? "blocker" : "blockers"}</div>
-            <div class="c-warn"><b>${n.WARN || 0}</b>${n.WARN === 1 ? "warning" : "warnings"}</div>
-            <div><b>${notes}</b>${notes === 1 ? "note" : "notes"}</div>
-            ${c.open ? `<div><b>${c.open}</b>of ${c.policies} policies need your answers</div>` : ""}
-        </div>
-        ${playFindings.length ? `<ul class="play-list">${playFindings.map(item).join("")}</ul>`
-                              : '<div class="mt-3" style="color:var(--ok)">No policy problems found in the build.</div>'}
-        ${playFindings.length > shown ? `<button class="btn-trace play-more" onclick="this.parentElement.querySelectorAll('li.more').forEach(li => li.style.display = ''); this.remove()">Show all ${playFindings.length}</button>` : ""}
-        <div class="small-note mt-3">${priv} The store listing, Data Safety form and ads on a phone are not checked here.</div>`;
+    const what = playFilter === "ALL" ? "" : PLAY_FILTER_NAMES[playFilter].toLowerCase();
+    list.innerHTML =
+        (playFilter !== "ALL" ? `<div class="filter-note on mt-3" style="border-radius:8px">Showing <b>${hits.length}</b> of ${playFindings.length} · ${what}
+            <button onclick="filterPlay('ALL')">Clear filter</button></div>` : "") +
+        (hits.length ? `<ul class="play-list">${hits.map(item).join("")}</ul>`
+                     : `<div class="mt-3 muted">No ${what || "findings"} in this run.</div>`) +
+        (hits.length > shown && !playShowAll ? `<button class="btn-trace play-more" onclick="playShowAll = true; renderPlayList()">Show all ${hits.length}</button>` : "");
 }
 
 function openPlayFinding(i) {
@@ -1645,8 +1725,8 @@ selectPhoneTab("virtual");
 syncChecks();
 
 const DEPTH_HINTS = { quick: "~2 min · start, rotate, resume, open each screen",
-                      standard: "~5 min · taps through the app (40 taps)",
-                      deep: "~12 min · taps through the app (120 taps)" };
+                      standard: "~10 min · taps through the app (up to 150 taps)",
+                      deep: "up to ~30 min · taps through the app (up to 400 taps)" };
 document.querySelectorAll('input[name="depth"]').forEach(r => r.addEventListener("change", () => {
     document.getElementById("depthHint").textContent = DEPTH_HINTS[r.value] || "";
 }));
@@ -1889,35 +1969,114 @@ function escHtml(s) {
 // ============================================================
 // FILTER LOGIC
 // ============================================================
-let activeFilter = "ALL";
+// Every chart segment, tile number, legend entry and count box is a filter: it opens the
+// result list it belongs to, showing only the rows (or findings) that number counts.
+var activeFilter = "ALL";
+var PHONE_FILTER_NAMES = { CRASH: "failures", WARN: "warnings", STABLE: "passed checks", LIVE: "results from the phones", POLICY: "policy rows" };
 
 function filterLogs(filter) {
     activeFilter = filter;
     applyActiveFilter();
-    document.querySelectorAll(".nav-pills .nav-link").forEach(btn => {
+    document.querySelectorAll("#tab-phone .nav-pills .nav-link").forEach(btn => {
         btn.classList.toggle("active", btn.getAttribute("onclick") === `filterLogs('${filter}')`);
     });
+    markSelections();
+}
+
+function rowMatches(row, f) {
+    if (f === "ALL") return true;
+    if (f === "LIVE") return row.classList.contains("type-LIVE");
+    if (f === "POLICY") return row.classList.contains("type-POLICY");
+    return row.dataset.cat === f;
 }
 
 function applyActiveFilter() {
+    const q = document.getElementById("logSearch").value.trim().toLowerCase();
+    let shown = 0, total = 0;
     document.querySelectorAll(".log-row").forEach(row => {
-        if (activeFilter === "ALL") { row.style.display = "table-row"; return; }
-        const bucketMatch = row.classList.contains(`bucket-${activeFilter}`) ||
-                            (activeFilter === "CRASH" && row.classList.contains("bucket-ANR")) ||
-                            (activeFilter === "WARN"  && row.classList.contains("bucket-THERMAL"));
-        const typeMatch   = activeFilter === "LIVE"   && row.classList.contains("type-LIVE");
-        const policyMatch = activeFilter === "POLICY" && row.classList.contains("type-POLICY");
-        row.style.display = (bucketMatch || typeMatch || policyMatch) ? "table-row" : "none";
+        total++;
+        const ok = rowMatches(row, activeFilter) && (!q || row.innerText.toLowerCase().includes(q));
+        row.style.display = ok ? "table-row" : "none";
+        if (ok) shown++;
     });
+    const note = document.getElementById("phoneFilterNote");
+    const on = activeFilter !== "ALL" || !!q;
+    note.classList.toggle("on", on && total > 0);
+    if (on) {
+        const what = activeFilter === "ALL" ? "results" : PHONE_FILTER_NAMES[activeFilter] || activeFilter.toLowerCase();
+        document.getElementById("phoneFilterText").innerHTML =
+            `Showing <b>${shown}</b> of ${total} · ${escHtml(what)}${q ? ` matching “${escHtml(q)}”` : ""}` +
+            (shown ? "" : " — none in this run");
+    }
 }
 
-function searchTable() {
-    const q = document.getElementById("logSearch").value.toLowerCase();
-    document.querySelectorAll(".log-row").forEach(r => {
-        r.style.display = r.innerText.toLowerCase().includes(q) ? "table-row" : "none";
-    });
-    if (!q) applyActiveFilter();
+function searchTable() { applyActiveFilter(); }
+
+function clearPhoneFilter() {
+    document.getElementById("logSearch").value = "";
+    filterLogs("ALL");
 }
+
+// ---- Google Play findings filter ----
+var playFilter = "ALL";
+var PLAY_FILTER_NAMES = { BLOCK: "Blockers", WARN: "Warnings", NOTE: "Notes", SEC: "Security" };
+function findingMatches(f, filter) {
+    if (filter === "ALL") return true;
+    if (filter === "SEC") return /^SEC-/.test(f.rule || "");
+    if (filter === "NOTE") return f.severity === "INFO" || f.severity === "REVIEW";
+    return f.severity === filter;
+}
+function filterPlay(filter) {
+    playFilter = filter; playShowAll = false;
+    renderPlayList();
+    markSelections();
+}
+
+// Open the right tab with the right filter. Picking the filter that is already on turns it off.
+function focusResults(view, filter, toggle) {
+    const tabOn = document.querySelector(`#mainTabs button[data-tab="${view}"]`).classList.contains("active");
+    const current = view === "phone" ? activeFilter : playFilter;
+    if (toggle && tabOn && current === filter) filter = "ALL";
+    showTab(view);
+    if (view === "phone") filterLogs(filter); else filterPlay(filter);
+    document.getElementById("mainTabs").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// Chart segments use their own names; map them to the list filters.
+var CHART_TO_FILTER = { phone: { fail: "CRASH", warn: "WARN", pass: "STABLE" },
+                          play:  { fail: "BLOCK", warn: "WARN", note: "NOTE" } };
+function currentPick() {
+    const tab = (document.querySelector("#mainTabs button.active") || {}).dataset || {};
+    if (tab.tab === "phone") return { view: "phone", f: activeFilter };
+    if (tab.tab === "play")  return { view: "play",  f: playFilter };
+    return { view: null, f: "ALL" };
+}
+// Show on every widget which filter the list below is using.
+function markSelections() {
+    const p = currentPick();
+    document.querySelectorAll("[data-view][data-f]").forEach(el =>
+        el.classList.toggle("sel", el.dataset.view === p.view && el.dataset.f === p.f && p.f !== "ALL"));
+    document.querySelectorAll(".seg-bar").forEach(bar =>
+        bar.classList.toggle("has-sel", !!bar.querySelector(".blk.sel")));
+    document.getElementById("tilePhone").classList.toggle("sel", p.view === "phone");
+    document.getElementById("tilePlay").classList.toggle("sel", p.view === "play" && p.f !== "SEC");
+    document.getElementById("tileSec").classList.toggle("sel", p.view === "play" && p.f === "SEC");
+}
+
+// One handler for every clickable number: click, or Enter / Space when it has focus.
+(() => {
+    const pick = e => {
+        const el = e.target.closest("[data-view][data-f]");
+        if (!el) return false;
+        e.stopPropagation();                          // a number inside a tile: not the tile's own click
+        focusResults(el.dataset.view, el.dataset.f, true);
+        return true;
+    };
+    document.addEventListener("click", e => { pick(e); }, true);
+    document.addEventListener("keydown", e => {
+        if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-view][data-f]")) { e.preventDefault(); pick(e); }
+    });
+})();
 
 // ============================================================
 // DOWNLOAD
@@ -1976,6 +2135,9 @@ document.getElementById("uploadForm").onsubmit = async (e) => {
     document.getElementById("totalLogs").innerText = "0";
     document.getElementById("emptyState").style.display = "";
     document.getElementById("liveCard").style.display = "none";
+    document.getElementById("logSearch").value = "";
+    playFilter = "ALL"; playShowAll = false;
+    filterLogs("ALL");                                  // a new run starts unfiltered
     run = { phone: wantPhone, policy: wantPolicy, done: false, started: false, play: null };
     renderPlayCard({state: wantPolicy ? "checking" : "skipped"});
     showTab(wantPhone ? "phone" : "play");

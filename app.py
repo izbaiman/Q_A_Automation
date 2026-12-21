@@ -207,10 +207,10 @@ def _classify_event_status(status: str) -> str:
     """Returns 'crash', 'risk', 'stable', or None for status events."""
     s = status.upper()
     if any(k in s for k in ("CRASH", "FAIL", "ERROR", "ARCH MISMATCH",
-                             "INCOMPATIBLE", "LOW RAM", "VIOLATION")):
+                             "INCOMPATIBLE", "LOW RAM", "VIOLATION", "BLOCKED")):
         return "crash"
     if any(k in s for k in ("ANR", "LAG", "WARNING", "RISK", "DRAIN",
-                             "GC", "STUTTER", "FREEZE", "THERMAL", "MISSING")):
+                             "GC", "STUTTER", "FREEZE", "THERMAL", "MISSING", "SLOW")):
         return "risk"
     if any(k in s for k in ("STABLE", "OK", "PROFILED", "SUCCESS")):
         return "stable"
@@ -527,10 +527,34 @@ def system_event(run_id, status, note, activity="LIVE", device="ALL"):
     receive_event_logic({"run_id":run_id,"type":"SYSTEM","device":device,
                          "activity":activity,"status":status,"note":note})
 
-def _record_benchmark(rid, peak_ram, peak_cpu):
+_REF_KEYS = {"brand":str, "model":str, "soc":str, "sdk":int, "abis":list, "emulator":bool, "ram_mb":float,
+             "cores":int, "cpu_mhz":float, "width":int, "height":int, "cold_start_ms":float,
+             "peak_ram_mb":float, "peak_cpu_pct":float, "crashes":int, "anrs":int}
+
+def _clean_references(refs):
+    """The tested phones' specs and measurements, as sent by the agent: kept only in the expected shape."""
+    out = []
+    for r in (refs if isinstance(refs, list) else [])[:8]:
+        if not isinstance(r, dict): continue
+        c = {}
+        for k, kind in _REF_KEYS.items():
+            v = r.get(k)
+            if v is None: continue
+            try:
+                if kind is list: c[k] = [str(a)[:20] for a in v][:8] if isinstance(v, list) else []
+                elif kind is str: c[k] = str(v)[:80]
+                elif kind is bool: c[k] = bool(v)
+                else: c[k] = kind(v)
+            except (TypeError, ValueError):
+                pass
+        out.append(c)
+    return out
+
+def _record_benchmark(rid, peak_ram, peak_cpu, references=None):
     with state_lock:
-        b = benchmarks.setdefault(rid, {"ram":0.0,"cpu":0.0})
+        b = benchmarks.setdefault(rid, {"ram":0.0,"cpu":0.0,"refs":[]})
         b["ram"] = max(b["ram"], float(peak_ram or 0)); b["cpu"] = max(b["cpu"], float(peak_cpu or 0))
+        b.setdefault("refs", []).extend(_clean_references(references))
         return b["ram"], b["cpu"]
 
 def _apk_for_static(rid):
@@ -548,14 +572,16 @@ def start_static(rid, apk_path=None):
     with state_lock:
         if rid in static_started: return False
         static_started.add(rid)
-        b = benchmarks.get(rid, {"ram":0.0,"cpu":0.0})
+        b = benchmarks.get(rid, {"ram":0.0,"cpu":0.0,"refs":[]})
     apk_path = apk_path or _apk_for_static(rid)
+    env = worker_env()
+    env["QA_REFERENCE"] = json.dumps(b.get("refs") or [])     # tested phones: the forecast scales from them
     def _run():
         rc = None
         try:
             proc = subprocess.Popen([sys.executable, os.path.join(config.ROOT,"static_worker.py"),
                                      apk_path, rid, str(b["ram"]), str(b["cpu"])],
-                                    cwd=config.ROOT, env=worker_env())
+                                    cwd=config.ROOT, env=env)
             rc = proc.wait(timeout=1800)
         except Exception as e:
             rc = f"error: {e}"
@@ -571,7 +597,7 @@ def start_static(rid, apk_path=None):
 def receive_benchmark():
     data = request.json or {}; rid = data.get("run_id")
     if not rid: return jsonify({"error":"run_id required"}), 400
-    ram, cpu = _record_benchmark(rid, data.get("peak_ram"), data.get("peak_cpu"))
+    ram, cpu = _record_benchmark(rid, data.get("peak_ram"), data.get("peak_cpu"), data.get("references"))
     emit_console(f"Benchmark Updated for {rid}: {ram:.1f}MB RAM | {cpu:.1f}% CPU")
     start_static(rid)
     return {"status":"ok"}
@@ -993,7 +1019,7 @@ def agent_complete():
         ram = float(data.get("peak_ram") or 0); cpu = float(data.get("peak_cpu") or 0)
     except (TypeError, ValueError):
         ram = cpu = 0.0
-    _record_benchmark(rid, ram, cpu)
+    _record_benchmark(rid, ram, cpu, data.get("references"))
     n = data.get("devices_tested") or 0
     emit_console(f"Benchmark for {rid}: {ram:.1f}MB RAM | {cpu:.1f}% CPU")
     system_event(rid, "INFO", f"Physical device tests complete on {n} device(s) — starting static simulation")
@@ -1268,7 +1294,7 @@ def run_pipeline():
     _record_run(run_id, username, apk_name, ",".join(k for k in ("phone", "policy") if checks[k]))
     _increment_usage(username)
     depth   = (request.form.get("depth") or "standard").lower()
-    options = {"explore_steps": {"quick":0, "standard":40, "deep":120}.get(depth, 40),
+    options = {"explore_steps": {"quick":0, "standard":150, "deep":400}.get(depth, 150),
                "activity_scan": True,
                "manual_setup_seconds": 60 if request.form.get("manual_setup") in ("1","on","true") else 0,
                "privacy_url": privacy_url, "checks": checks}
@@ -1359,6 +1385,21 @@ def _run_events(run_id):
         except Exception:
             pass
     return []
+
+@app.route("/run_events/<run_id>")
+@require_auth
+def my_run_events(run_id):
+    """A run's result rows, so the dashboard can show them again after a page reload."""
+    if not RUN_ID_RE.match(run_id) or not _can_view_run(run_id):
+        return jsonify({"error": "Run not found"}), 404
+    events = [e for e in _run_events(run_id) if e.get("type") != "POLICY"]
+    # Keep every real-device and system row; only the oldest forecasts are dropped past the cap.
+    if len(events) > 1200:
+        keep_pred = 1200 - sum(1 for e in events if e.get("type") != "PREDICTION")
+        pred_idx = [i for i, e in enumerate(events) if e.get("type") == "PREDICTION"]
+        drop = set(pred_idx[:max(0, len(pred_idx) - max(0, keep_pred))])
+        events = [e for i, e in enumerate(events) if i not in drop]
+    return jsonify(events)
 
 _BUCKET_CLASS = {"crash":"bad", "risk":"warn", "stable":"good", None:"info"}
 
