@@ -1,8 +1,9 @@
-"""Google Play policy pre-check for every uploaded APK.
+"""Policy and security check of every uploaded APK, done by the policy engine in policy_assistant/.
 
-Runs the policy assistant (playaudit, in policy_assistant/ or the folder set by QA_POLICY_ASSISTANT) in its
-static mode: the build only, no emulator, no traffic capture and no AI. That takes seconds and needs nothing
-beyond Python. Its findings become POLICY rows on the dashboard and a section of the report.
+The server calls the engine directly in its build-only mode: no emulator, no traffic capture and no AI, so it
+takes seconds and needs nothing beyond Python. It checks Google Play's policies (rules TECH, PERM, SDK, API,
+PAY, DS ...) and Android security hygiene (SEC-*, informational). Its findings become POLICY rows on the
+dashboard and the "Policy & security" section of the report.
 
 The check must see the APK exactly as uploaded: the test pipeline re-signs a copy, which changes the
 zip layout that the 16 KB alignment rule (TECH-007) looks at.
@@ -11,19 +12,22 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
-import sys
 import threading
 
 import config
+from policy_assistant.auditor.coverage import load_policy_map, normalise_answers
+from policy_assistant.auditor.policy_engine import compile_report, write_reports
+from policy_assistant.scanner.common import load_config, load_data_safety, load_rules
+from policy_assistant.scanner.static_audit import run_static_audit
 
 SEVERITY_STATUS = {"BLOCK": "❌ VIOLATION", "WARN": "⚠️ WARNING", "REVIEW": "ℹ️ INFO", "INFO": "ℹ️ INFO"}
-VERDICT_STATUS = {"BLOCK": "❌ VIOLATION", "WARN": "⚠️ WARNING", "PASS": "✅ OK"}
-DEVICE = "Google Play policy"
+# The verdict row sums up the findings below it, so its status is one the dashboard does not count again.
+VERDICT_STATUS = {"BLOCK": "⛔ BLOCK", "WARN": "⚠️ WARN", "PASS": "✅ PASS"}
+DEVICE = "Policy check"
 
 
-def available() -> bool:
-    return os.path.isfile(os.path.join(config.POLICY_ASSISTANT, "main.py"))
+def enabled() -> bool:
+    return config.PLAY_POLICY
 
 
 def report_path(run_id: str) -> str:
@@ -82,51 +86,32 @@ def check_url(url: str) -> str:
     return ""
 
 
-def _config_with_url(out: str, url: str) -> str:
-    """Writes the app config for this run: QA_POLICY_CONFIG (if set) with this privacy policy URL."""
-    base: dict = {}
-    if config.POLICY_CONFIG:
-        with open(config.POLICY_CONFIG, encoding="utf-8") as f:
-            base = json.load(f)
-        ds = base.get("data_safety_file")
-        if ds and not os.path.isabs(ds):      # the copy lives elsewhere: keep the Data Safety file findable
-            base["data_safety_file"] = os.path.join(os.path.dirname(os.path.abspath(config.POLICY_CONFIG)), ds)
-    base["privacy_policy_url"] = url
-    path = os.path.join(out, "app_config.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(base, f, ensure_ascii=False, indent=1)
-    return path
+def app_config(privacy_url: str = "") -> dict:
+    """QA_POLICY_CONFIG (or the defaults), with the privacy policy URL given for this run."""
+    cfg = load_config(config.POLICY_CONFIG or None)
+    if privacy_url:
+        cfg["privacy_policy_url"] = privacy_url
+    return cfg
 
 
-def run(run_id: str, apk_path: str, timeout: int = 600, privacy_url: str = "",
-        url_source: str = "") -> tuple[dict | None, str]:
-    """Runs the static check. Returns (report, "") or (None, reason)."""
-    if not available():
-        return None, f"policy assistant not found in {config.POLICY_ASSISTANT}"
+def run(run_id: str, apk_path: str, privacy_url: str = "", url_source: str = "",
+        log=lambda msg: None) -> tuple[dict | None, str]:
+    """Checks the build. Returns (report, "") or (None, reason)."""
     out = os.path.join(config.BASE, "play_policy", f"work_{run_id}")
     os.makedirs(out, exist_ok=True)
-    cmd = [sys.executable, os.path.join(config.POLICY_ASSISTANT, "main.py"), os.path.abspath(apk_path),
-           "--mode", "static", "--no-llm", "--ai", "off", "--out", out]
-    if privacy_url:
-        cmd += ["--config", _config_with_url(out, privacy_url)]
-    elif config.POLICY_CONFIG:
-        cmd += ["--config", config.POLICY_CONFIG]
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
-    try:
-        p = subprocess.run(cmd, cwd=config.POLICY_ASSISTANT, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout, env=env)
-    except subprocess.TimeoutExpired:
-        return None, f"the policy check took longer than {timeout} s"
-    src = os.path.join(out, "compliance_report.json")
-    if p.returncode == 3 or not os.path.exists(src):   # 0 PASS, 1 WARN, 2 BLOCK, 3 error
-        tail = (p.stderr or p.stdout or "").strip().splitlines()[-1:] or ["no output"]
-        return None, f"the policy check failed: {tail[0][:300]}"
-    with open(src, encoding="utf-8") as f:
-        report = json.load(f)
+    cfg = app_config(privacy_url)
+    rules = load_rules(None)
+    data_safety = load_data_safety(cfg)
+    static = run_static_audit(apk_path, cfg, rules, data_safety, workdir=os.path.join(out, "bundletool"))
+    cfg["package_name"] = static["facts"]["manifest"]["package"]
+    report = compile_report(cfg, rules, data_safety, static, None, None, use_llm=False, mode="static",
+                            answers=normalise_answers(cfg.get("policy_answers")), screens=[], ai_provider="off",
+                            policy_map=load_policy_map(), log=log)
+    write_reports(report, out)            # compliance_report.json + COMPLIANCE_REPORT.md, as the CLI writes them
     report["qa_privacy_url"] = {"url": privacy_url, "source": url_source} if privacy_url else \
-        {"url": "", "source": "app config" if config.POLICY_CONFIG else ""}
+        {"url": cfg.get("privacy_policy_url") or "", "source": "app config" if cfg.get("privacy_policy_url") else ""}
     with open(report_path(run_id), "w", encoding="utf-8") as f:
-        json.dump(report, f, ensure_ascii=False)
+        json.dump(report, f, ensure_ascii=False, default=str)
     return report, ""
 
 
@@ -134,6 +119,8 @@ def summary_line(report: dict) -> str:
     c = report.get("counts") or {}
     cov = (report.get("coverage") or {}).get("counts") or {}
     parts = [f"{c.get('BLOCK', 0)} blocker(s)", f"{c.get('WARN', 0)} warning(s)"]
+    if c.get("INFO") or c.get("REVIEW"):
+        parts.append(f"{c.get('INFO', 0) + c.get('REVIEW', 0)} note(s)")
     open_ = cov.get("needs_answer", 0) + cov.get("not_run", 0)
     text = f"Verdict {report.get('verdict', '?')}: " + ", ".join(parts) + "."
     if open_:

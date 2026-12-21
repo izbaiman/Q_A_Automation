@@ -375,6 +375,26 @@
       "title": "The app only includes code for older 32-bit phones",
       "why": "Google Play requires a 64-bit version of every built-in code library.",
       "fix": "Ask your developer to include the 64-bit versions in the build."
+    },
+    "SEC-001": {
+      "title": "The app's data can be copied off the phone",
+      "why": "With backup on, anyone with the phone and a computer can copy the app's saved data, including sign-in tokens.",
+      "fix": "Ask your developer to turn backup off, or leave out the files that hold personal or sign-in data."
+    },
+    "SEC-002": {
+      "title": "The app has no network security settings",
+      "why": "Without them the app relies on Android's defaults for which connections and certificates it trusts.",
+      "fix": "Ask your developer to add a network security config that allows only secure (HTTPS) connections."
+    },
+    "SEC-003": {
+      "title": "Other apps can open some of this app's screens",
+      "why": "A screen another app can open with its own data is a common way in for attacks.",
+      "fix": "Ask your developer to close the screens that only this app needs to open."
+    },
+    "SEC-004": {
+      "title": "The app asks the user for sensitive permissions",
+      "why": "Google Play expects each one to be needed for a feature the user can see, and declared in the Data Safety form.",
+      "fix": "Check the list: remove any permission the app does not need, and make sure the Data Safety form covers the rest."
     }
   }
 }

@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Callable
 
-from scanner.common import finding, write_json
+from policy_assistant.scanner.common import finding, write_json
 
 BOUNDS_RE = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 AD_TEXT_RE = re.compile(r"(?i)\b(advertisement|sponsored|ad choices|adchoices|close ad|skip ad|install now)\b|^ad$")

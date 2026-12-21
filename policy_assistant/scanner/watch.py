@@ -26,8 +26,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from scanner.common import write_json
-from scanner.runtime_crawler import RuntimeCrawler, corner_icon_in_picture, find_close_button
+from policy_assistant.scanner.common import write_json
+from policy_assistant.scanner.runtime_crawler import RuntimeCrawler, corner_icon_in_picture, find_close_button
 
 EVENT_RE = re.compile(r"(/dev/input/event\d+):\s+(\w+)\s+(\w+)\s+(\S+)")
 DEVICE_RE = re.compile(r"add device \d+:\s*(/dev/input/event\d+)")
@@ -469,7 +469,7 @@ def run_watch_session(apk_path: str | Path | None, app_package: str, rules: dict
                       known_ids_path: str | Path | None = None, watch_seconds: float = 300,
                       touch_log: str | Path | None = None, log: Callable[[str], None] = print) -> dict[str, Any]:
     """Install, start counting touches, run the session, and put the device back as it was."""
-    from scanner.runtime_crawler import Device
+    from policy_assistant.scanner.runtime_crawler import Device
 
     dev = Device(serial)
     out_dir = Path(out_dir)

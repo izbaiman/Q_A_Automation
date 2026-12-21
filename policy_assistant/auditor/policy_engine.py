@@ -17,16 +17,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from auditor.ai_review import make_reviewer, run_ai_review
-from auditor.coverage import (
+from policy_assistant.auditor.ai_review import make_reviewer, run_ai_review
+from policy_assistant.auditor.coverage import (
     STATUS_LABELS, build_coverage, checklist_findings, feature_profile, load_policy_map, normalise_answers,
     question_rules,
 )
-from scanner.common import finding, write_json
-from scanner.listing_audit import analyze_listing
-from scanner.proxy_addon import analyze_capture, analyze_tls_failures
-from scanner.runtime_crawler import evaluate_runtime
-from scanner.static_audit import analyze_static, is_64bit_lib
+from policy_assistant.scanner.common import finding, write_json
+from policy_assistant.scanner.listing_audit import analyze_listing
+from policy_assistant.scanner.proxy_addon import analyze_capture, analyze_tls_failures
+from policy_assistant.scanner.runtime_crawler import evaluate_runtime
+from policy_assistant.scanner.static_audit import analyze_static, is_64bit_lib
 
 SEVERITY_ORDER = {"BLOCK": 0, "WARN": 1, "REVIEW": 2, "INFO": 3}
 SEVERITIES = ("BLOCK", "WARN", "REVIEW", "INFO")

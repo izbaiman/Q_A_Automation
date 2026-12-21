@@ -58,6 +58,7 @@
     .issue img { width:128px; border-radius:8px; border:1px solid var(--line); flex-shrink:0; }
     .issue.sev-bad  { border-left:4px solid #f04438; }
     .issue.sev-warn { border-left:4px solid #f79009; }
+    .issue.sev-info { border-left:4px solid #d4d4d8; }
     .where { color:var(--muted); font-weight:400; font-size:.84rem; }
     .pill { display:inline-block; border-radius:999px; padding:1px 9px; font-size:.74rem; font-weight:600; border:1px solid; white-space:nowrap; }
     .steps-label { margin-top:10px; font-size:.72rem; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
@@ -125,8 +126,7 @@
         {% if r.direct %}<a href="#direct">Direct-launch crashes ({{ r.direct|length }})</a>{% endif %}
         {% if r.warnings %}<a href="#warnings">Warnings ({{ r.warnings|length }})</a>{% endif %}
         {% for d in r.devices %}<a href="#device-{{ loop.index }}">{{ d.name }}</a>{% endfor %}
-        {% if r.play %}<a href="#play">Google Play policy ({{ r.play.verdict }})</a>{% endif %}
-        {% if r.policy %}<a href="#policy">Security</a>{% endif %}
+        {% if r.play %}<a href="#play">Policy &amp; security ({{ r.play.verdict }})</a>{% endif %}
         {% if r.compat %}<a href="#forecast">Compatibility forecast</a>{% endif %}
         {% if r.system %}<a href="#runlog">Run log</a>{% endif %}
     </nav>
@@ -201,11 +201,12 @@
     {% endfor %}
 
     {% if r.play %}
-    <h2 id="play">Google Play policy pre-check <span class="count">{{ r.play.findings|length }} finding(s)</span></h2>
-    <p class="lead">Checks of the build against Google Play's Developer Program Policies, run before you submit.
-       It looks at the APK only. The store listing, the Data Safety form and how ads behave on a phone are not
-       checked here{% if r.play.policies %}: of {{ r.play.policies }} policy areas, {{ r.play.cov.needs_answer or 0 }}
-       still need your answers{% endif %}. Use the full policy assistant for those.</p>
+    <h2 id="play">Policy &amp; security <span class="count">{{ r.play.findings|length }} finding(s)</span></h2>
+    <p class="lead">The build checked against Google Play's Developer Program Policies, before you submit, plus Android
+       security checks (marked INFO: they never change the verdict). Only the APK is looked at. The store listing,
+       the Data Safety form and how ads behave on a phone are not checked here{% if r.play.policies %}: of
+       {{ r.play.policies }} policy areas, {{ r.play.cov.needs_answer or 0 }} still need your answers{% endif %}.
+       <code>policy_assistant/main.py</code> covers those (checklist, listing, emulator and watch modes).</p>
     <p class="muted" style="font-size:.84rem;margin:-6px 0 12px">Privacy policy checked:
        {% if r.play.privacy.url %}<a href="{{ r.play.privacy.url }}" target="_blank" rel="noopener noreferrer">{{ r.play.privacy.url }}</a>
        ({{ r.play.privacy.source }}){% elif r.play.privacy.source %}from the app config{% else %}none given — add its link when you upload the app{% endif %}</p>
@@ -214,7 +215,7 @@
         <div class="why">{{ r.play.summary }}</div>
     </div>
     {% for f in r.play.findings %}
-    <div class="card issue sev-{{ 'warn' if f.cls != 'bad' else 'bad' }}">
+    <div class="card issue sev-{{ f.cls }}">
         <div class="body">
             <h3><span class="pill {{ f.cls }}">{{ f.severity }}</span> {{ f.plain_title or f.title }}
                 <span class="where">· {{ f.rule_id }} · {{ f.category }}</span></h3>
@@ -232,16 +233,6 @@
     {% endfor %}
     <p class="muted" style="font-size:.78rem">Rulebook {{ r.play.rulebook }}{% if r.play.verified %} · policy map last compared with Google's pages on {{ r.play.verified }}{% endif %}.
        A pre-flight check, not Google's review.</p>
-    {% endif %}
-
-    {% if r.policy %}
-    <h2 id="policy">Security checks</h2>
-    <table>
-        <tr><th style="width:26%">Check</th><th style="width:16%">Result</th><th>Details</th></tr>
-        {% for e in r.policy %}
-        <tr><td>{{ e.activity|replace("_"," ")|title }}</td><td><span class="pill {{ e.cls }}">{{ e.status }}</span></td><td>{{ e.note }}</td></tr>
-        {% endfor %}
-    </table>
     {% endif %}
 
     {% if r.compat %}

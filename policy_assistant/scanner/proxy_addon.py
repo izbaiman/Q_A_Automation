@@ -26,11 +26,11 @@ from typing import Any, Iterable
 from urllib.parse import parse_qsl, urlsplit
 
 # Allow `mitmdump -s scanner/proxy_addon.py` from the project root or elsewhere.
-_ROOT = Path(__file__).resolve().parent.parent
+_ROOT = Path(__file__).resolve().parent.parent.parent    # the folder that holds policy_assistant/
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scanner.common import (  # noqa: E402
+from policy_assistant.scanner.common import (  # noqa: E402
     declared_types, finding, host_matches, is_declared, load_config, load_data_safety,
     load_json, load_rules, mask, write_json,
 )

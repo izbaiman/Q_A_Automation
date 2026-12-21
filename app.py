@@ -491,86 +491,6 @@ def sign_apk(out_dir, unsigned):
 
 
 # ============================================================
-# POLICY CHECKER
-# ============================================================
-
-def check_policy_violations(apk_path, andro_obj, workdir):
-    a = andro_obj; results = []
-    DANGEROUS = {"READ_CONTACTS","WRITE_CONTACTS","READ_CALL_LOG","PROCESS_OUTGOING_CALLS",
-        "READ_SMS","RECEIVE_SMS","SEND_SMS","RECORD_AUDIO","CAMERA",
-        "ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION","READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE","GET_ACCOUNTS","READ_PHONE_STATE","CALL_PHONE",
-        "USE_BIOMETRIC","BODY_SENSORS","ACTIVITY_RECOGNITION"}
-    perms = list(a.get_permissions())
-    dangerous_found = [p for p in perms if p.split(".")[-1] in DANGEROUS]
-    results.append({"type":"DANGEROUS_PERMISSIONS",
-        "status":"⚠️ RISK" if dangerous_found else "✅ OK",
-        "note": (f"{len(dangerous_found)} dangerous permission(s): " +
-                 ", ".join(p.split(".")[-1] for p in dangerous_found))
-                if dangerous_found else f"No dangerous permissions ({len(perms)} total)"})
-    try:
-        target_sdk = int(a.get_target_sdk_version() or 28)
-        mb = a.get_android_manifest_axml().get_xml()
-        ms = mb.decode("utf-8",errors="replace") if isinstance(mb,bytes) else str(mb)
-        cleartext = "cleartextTrafficPermitted" in ms or "usesCleartextTraffic" in ms or target_sdk < 28
-        results.append({"type":"CLEARTEXT_TRAFFIC",
-            "status":"❌ VIOLATION" if cleartext else "✅ OK",
-            "note": f"Cleartext HTTP allowed (targetSDK={target_sdk})" if cleartext
-                    else "HTTPS enforced"})
-    except Exception as e:
-        results.append({"type":"CLEARTEXT_TRAFFIC","status":"⚠️ ERROR","note":str(e)})
-    try:
-        exported_acts = []
-        mp = workdir + "_original_manifest.xml"      # as the developer shipped it (see patch_apk)
-        if not os.path.exists(mp):
-            mp = os.path.join(workdir,"AndroidManifest.xml")
-        if os.path.exists(mp):
-            tree = ET.parse(mp); root = tree.getroot()
-            ns = "{http://schemas.android.com/apk/res/android}"
-            for act in root.findall(".//activity"):
-                if act.get(f"{ns}exported","").lower() == "true":
-                    name = act.get(f"{ns}name","")
-                    if name: exported_acts.append(name.split(".")[-1])
-        results.append({"type":"EXPORTED_ACTIVITIES",
-            "status":"⚠️ RISK" if len(exported_acts)>5 else "✅ OK",
-            "note": f"{len(exported_acts)} exported activities" +
-                    (": " + ", ".join(exported_acts[:5]) if exported_acts else "")})
-    except Exception as e:
-        results.append({"type":"EXPORTED_ACTIVITIES","status":"⚠️ ERROR","note":str(e)})
-    try:
-        mb = a.get_android_manifest_axml().get_xml()
-        ms = mb.decode("utf-8",errors="replace") if isinstance(mb,bytes) else str(mb)
-        backup = "allowBackup=\"true\"" in ms or "allowBackup" not in ms
-        results.append({"type":"BACKUP_FLAG",
-            "status":"⚠️ RISK" if backup else "✅ OK",
-            "note":"allowBackup=true — data extractable via ADB" if backup
-                  else "Backup disabled"})
-    except Exception as e:
-        results.append({"type":"BACKUP_FLAG","status":"⚠️ ERROR","note":str(e)})
-    try:
-        mb = a.get_android_manifest_axml().get_xml()
-        ms = mb.decode("utf-8",errors="replace") if isinstance(mb,bytes) else str(mb)
-        debuggable = "debuggable=\"true\"" in ms
-        results.append({"type":"DEBUGGABLE_FLAG",
-            "status":"❌ VIOLATION" if debuggable else "✅ OK",
-            "note":"debuggable=true in production!" if debuggable
-                  else "Not debuggable — safe"})
-    except Exception as e:
-        results.append({"type":"DEBUGGABLE_FLAG","status":"⚠️ ERROR","note":str(e)})
-    try:
-        mb = a.get_android_manifest_axml().get_xml()
-        ms = mb.decode("utf-8",errors="replace") if isinstance(mb,bytes) else str(mb)
-        has_nsc = "networkSecurityConfig" in ms
-        results.append({"type":"NETWORK_SECURITY_CONFIG",
-            "status":"✅ OK" if has_nsc else "⚠️ MISSING",
-            "note":"Network Security Config present" if has_nsc
-                  else "No Network Security Config found"})
-    except Exception as e:
-        results.append({"type":"NETWORK_SECURITY_CONFIG","status":"⚠️ ERROR","note":str(e)})
-    return results
-
-
-# ============================================================
 # BENCHMARK RECEIVER
 # ============================================================
 
@@ -743,13 +663,14 @@ threading.Thread(target=job_watchdog, daemon=True).start()
 
 
 # ============================================================
-# GOOGLE PLAY POLICY PRE-CHECK (policy_assistant/, see play_policy.py)
+# POLICY & SECURITY CHECK (policy_assistant/, see play_policy.py)
 # ============================================================
 
 def play_policy_check(run_id, apk_path, privacy_url="", package=""):
-    """Checks the APK as uploaded against Google Play's policies; findings become POLICY rows.
-    A privacy policy URL given with the upload is remembered for that app and used when a later upload has none."""
-    if str(config.POLICY_ASSISTANT).lower() == "off":
+    """Checks the APK as uploaded against Google Play's policies and Android security hygiene; findings become
+    POLICY rows. A privacy policy URL given with the upload is remembered for that app and used when a later
+    upload has none."""
+    if not play_policy.enabled():
         return
     source = "this upload" if privacy_url else ""
     if privacy_url:
@@ -757,13 +678,13 @@ def play_policy_check(run_id, apk_path, privacy_url="", package=""):
     else:
         privacy_url = play_policy.remembered_url(package)
         source = "remembered for this app" if privacy_url else ""
-    emit_console("Checking Google Play policies...")
+    emit_console("Checking Google Play policies and security...")
     try:
         report, why = play_policy.run(run_id, apk_path, privacy_url=privacy_url, url_source=source)
     except Exception as e:
-        report, why = None, str(e)
+        report, why = None, f"the policy check failed: {e}"
     if report is None:
-        emit_console(f"Google Play policy check skipped: {why}")
+        emit_console(f"Policy check skipped: {why}")
         receive_event_logic({"run_id":run_id, "type":"POLICY", "device":play_policy.DEVICE,
                              "activity":"Google Play verdict", "status":"ℹ️ INFO", "note":f"Not checked: {why}"})
         return
@@ -797,11 +718,6 @@ def background_worker():
                 # Manifest-level facts only: the full code analysis (minutes on a real app)
                 # is done once, later, by static_worker.py.
                 a = APK(patched_apk)
-                emit_console("Auditing Policies...")
-                policy_results = check_policy_violations(patched_apk, a, work_folder)
-                for report in policy_results:
-                    receive_event_logic({"run_id":run_id,"type":"POLICY","device":"POLICY_ENGINE",
-                        "activity":report["type"],"status":report["status"],"note":report["note"]})
                 # The upload itself, not the re-signed copy: re-signing changes the zip layout it checks.
                 threading.Thread(target=play_policy_check, daemon=True,
                                  args=(run_id, save_path, options.get("privacy_url", ""), pkg)).start()
@@ -1416,7 +1332,6 @@ def build_report(run_id):
         r = dict(e); r["cls"] = _BUCKET_CLASS[_classify_event_status(e.get("status",""))]; return r
     live     = [row(e) for e in events if e.get("type") == "LIVE"]
     system   = [row(e) for e in events if e.get("type") == "SYSTEM" and e.get("status") != "DONE"]
-    policy   = [row(e) for e in events if e.get("type") == "POLICY" and e.get("device") != play_policy.DEVICE]
     preds    = [e for e in events if e.get("type") == "PREDICTION"]
     done     = any(e.get("status") == "DONE" for e in events)
     final    = [e for e in live if not any(k in e.get("status","").upper()
@@ -1442,10 +1357,8 @@ def build_report(run_id):
     for e in problems:
         if e.get("device") in devices: devices[e["device"]]["problems"] += 1
 
-    policy_bad  = [p for p in policy if p["cls"] == "bad"]
     play = _play_section(run_id)
     play_blockers = (play or {}).get("counts", {}).get("BLOCK", 0)
-    policy_warn = [p for p in policy if p["cls"] == "warn"]
     if hard:
         verdict = ("FAIL", "bad", f"{len(hard)} problem(s) found on a test phone.")
     elif not live:
@@ -1455,9 +1368,9 @@ def build_report(run_id):
         verdict = ("NEEDS REVIEW", "warn",
                    f"Normal use was clean, but {len(direct)} screen(s) crashed when opened on their own. "
                    "That can be expected for screens that need data from a previous screen.")
-    elif warnings or policy_bad or play_blockers:
+    elif warnings or play_blockers:
         verdict = ("PASS WITH WARNINGS", "warn",
-                   f"No crashes. {len(warnings)} warning(s), {len(policy_bad)} security issue(s)" +
+                   f"No crashes. {len(warnings)} warning(s)" +
                    (f", {play_blockers} Google Play policy blocker(s)." if play_blockers else "."))
     else:
         verdict = ("PASS", "good", "No crashes, freezes or warnings on the tested device(s).")
@@ -1477,7 +1390,7 @@ def build_report(run_id):
     return {"run_id":run_id, "meta":dict(meta) if meta else {}, "done":done, "verdict":verdict,
             "devices":list(devices.values()), "hard":hard, "direct":direct, "warnings":warnings,
             "screens":screens, "lifecycle":lifecycle, "scan":scan, "install":install, "system":system,
-            "policy":policy, "policy_bad":policy_bad, "policy_warn":policy_warn, "play":play,
+            "play":play,
             "compat":compat, "compat_total":len(preds), "bench":bench,
             "compat_scope":next((e.get("note","") for e in events
                                  if e.get("activity") == "SIMULATION SCOPE"), "")}

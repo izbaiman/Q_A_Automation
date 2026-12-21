@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from scanner.common import finding, load_json
+from policy_assistant.scanner.common import finding, load_json
 
 TEXT_FIELDS = ("title", "short_description", "full_description", "developer_name")
 FIELD_LABELS = {"title": "App title", "short_description": "Short description",

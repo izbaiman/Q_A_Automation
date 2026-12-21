@@ -1,5 +1,11 @@
 # playaudit: local-first Google Play policy pre-flight auditor
 
+> **Part of the QA Automation Suite.** This folder is the suite's policy engine: the QA server imports it
+> (`policy_assistant.scanner` / `policy_assistant.auditor`, see `../play_policy.py`) and checks every upload with it.
+> It also runs on its own: `python policy_assistant\main.py ...` from the suite's folder, or `python main.py ...` from
+> here. The web UI (`ui/server.py`, `start_ui.bat`), the tests and the sample APKs mentioned below are not part of
+> this copy. Rules `SEC-*` (Android security hygiene, INFO) were added for the suite.
+
 Checks an Android app or game against Google Play's Developer Program Policies **before** you
 submit it to Play Console. It works with a compiled build (`.aab` / `.apk`, including Unity and
 Unreal games), with your store listing, and with no build at all. Everything runs on your machine

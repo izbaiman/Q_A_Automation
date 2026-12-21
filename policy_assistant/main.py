@@ -24,19 +24,19 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT.parent))     # so `policy_assistant` imports as a package from any folder
 
-from auditor.policy_engine import (  # noqa: E402
+from policy_assistant.auditor.policy_engine import (  # noqa: E402
     OllamaClient, compile_report, make_vision_tap_locator, write_reports,
 )
-from scanner.runtime_crawler import is_game_engine  # noqa: E402
-from scanner.common import find_executable, load_config, load_data_safety, load_json, load_rules  # noqa: E402
-from scanner.static_audit import extract_facts, prepare_apk, run_static_audit  # noqa: E402
-from auditor.coverage import (  # noqa: E402
+from policy_assistant.scanner.runtime_crawler import is_game_engine  # noqa: E402
+from policy_assistant.scanner.common import find_executable, load_config, load_data_safety, load_json, load_rules  # noqa: E402
+from policy_assistant.scanner.static_audit import extract_facts, prepare_apk, run_static_audit  # noqa: E402
+from policy_assistant.auditor.coverage import (  # noqa: E402
     ask_interactively, feature_profile, load_answers_file, load_policy_map, normalise_answers, write_checklist,
 )
-from auditor.policy_engine import coverage_line  # noqa: E402
-from scanner.listing_audit import load_listing  # noqa: E402
+from policy_assistant.auditor.policy_engine import coverage_line  # noqa: E402
+from policy_assistant.scanner.listing_audit import load_listing  # noqa: E402
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
@@ -159,7 +159,7 @@ def start_proxy(args: argparse.Namespace, out: Path, port: int, known_ids: Path)
         "AUDIT_RULES": str(Path(args.rules).resolve()) if args.rules else "",
         "AUDIT_APP_CONFIG": str(Path(args.config).resolve()) if args.config else "",
         "AUDIT_DATA_SAFETY": str(Path(args.data_safety).resolve()) if args.data_safety else "",
-        "PYTHONPATH": str(ROOT) + os.pathsep + env.get("PYTHONPATH", ""),
+        "PYTHONPATH": str(ROOT.parent) + os.pathsep + env.get("PYTHONPATH", ""),
     })
     log = open(out / "mitmdump.log", "w", encoding="utf-8")
     proc = subprocess.Popen([exe, "-s", str(ROOT / "scanner" / "proxy_addon.py"), "--listen-port", str(port),
@@ -281,7 +281,7 @@ def run(args: argparse.Namespace) -> int:
         if args.runtime_events:
             runtime_events = load_json(args.runtime_events)
         if runtime_events is None:
-            from scanner.runtime_crawler import run_dynamic_crawl
+            from policy_assistant.scanner.runtime_crawler import run_dynamic_crawl
 
             if apk_for_device is None and args.target and not args.skip_install:
                 apk_for_device = prepare_apk(args.target, out / "bundletool")
@@ -317,7 +317,7 @@ def run(args: argparse.Namespace) -> int:
                 device_proxy = f"{dyn.get('proxy_host_from_emulator', '10.0.2.2')}:{port}"
             try:
                 if args.mode == "watch":
-                    from scanner.watch import run_watch_session
+                    from policy_assistant.scanner.watch import run_watch_session
 
                     say(f"[bold]Watch session[/bold] {config['package_name']}")
                     runtime_events = run_watch_session(

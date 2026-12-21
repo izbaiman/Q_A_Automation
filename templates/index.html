@@ -173,6 +173,9 @@
         .s-warning::before,.s-ui-lag::before,.s-perf-warning::before,.s-anr-risk::before,.s-gc-memory-leak-risk::before,.s-battery-drain::before,.s-render-stutter::before,.s-risk::before,.s-missing::before,.s-freeze::before,.s-thermal-throttle-risk::before { background:#f59e0b; }
         .s-stable,.s-ok,.s-success,.s-profiled,.s-screen-ok { color:var(--ok); }
         .s-stable::before,.s-ok::before,.s-success::before,.s-profiled::before,.s-screen-ok::before { background:#22c55e; }
+        .s-block { color:var(--bad); } .s-block::before { background:#ef4444; }
+        .s-warn { color:var(--warn); } .s-warn::before { background:#f59e0b; }
+        .s-pass { color:var(--ok); } .s-pass::before { background:#22c55e; }
         .s-info::before,.s-done::before,.s-start::before,.s-queued::before { background:#3b82f6; }
         .s-testing::before,.s-busy::before { background:#3b82f6; animation:pulse 1.2s infinite; }
 
@@ -935,7 +938,7 @@ socket.on("update", data => {
 
     const srcLabel = ({LIVE:"On device", PREDICTION:"Forecast", POLICY:"Policy", SYSTEM:"System"})[data.type] || data.type;
     const shownStatus = humanize((data.status || "").replace(/^[^A-Za-z0-9]+/, "").trim() || data.status);
-    const device = data.device && !["ALL", "POLICY_ENGINE"].includes(data.device) ? data.device : "";
+    const device = data.device && !["ALL", "POLICY_ENGINE", "Policy check"].includes(data.device) ? data.device : "";
     row.innerHTML = `
         <td><div class="src src-${data.type}">${escHtml(srcLabel)}</div>
             <div class="chk">${escHtml(humanize(activity))}</div>${device ? `<div class="dev">${escHtml(device)}</div>` : ""}</td>

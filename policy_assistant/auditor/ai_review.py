@@ -24,7 +24,7 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
-from scanner.common import finding
+from policy_assistant.scanner.common import finding
 
 DEFAULT_CLAUDE_MODEL = "claude-opus-5-5"
 CONFIDENCE = {"low": 0, "medium": 1, "high": 2}

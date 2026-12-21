@@ -21,7 +21,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from scanner.common import PROJECT_ROOT, finding, load_json, write_json
+from policy_assistant.scanner.common import PROJECT_ROOT, finding, load_json, write_json
 
 POLICY_MAP_PATH = PROJECT_ROOT / "policies" / "policy_map.json"
 ANSWERS = ("yes", "no", "na")

@@ -23,7 +23,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from scanner.common import declared_types, finding, is_declared
+from policy_assistant.scanner.common import declared_types, finding, is_declared
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
@@ -211,6 +211,28 @@ def _fgs_types(value: Any) -> list[str]:
     return [v for v in str(value).split("|") if v]
 
 
+def _intent_actions(comp: dict[str, Any]) -> list[tuple[set[str], set[str]]]:
+    """(actions, categories) of each <intent-filter> of a component."""
+    out = []
+    for f in comp.get("children", []):
+        if f.get("tag") == "intent-filter":
+            kids = f.get("children", [])
+            out.append(({str(k["attrs"].get("name")) for k in kids if k.get("tag") == "action"},
+                        {str(k["attrs"].get("name")) for k in kids if k.get("tag") == "category"}))
+    return out
+
+
+def _is_launcher(comp: dict[str, Any]) -> bool:
+    return any("android.intent.action.MAIN" in a and "android.intent.category.LAUNCHER" in c
+               for a, c in _intent_actions(comp))
+
+
+def _is_exported(comp: dict[str, Any]) -> bool:
+    """android:exported, or, when it is not set, an intent filter (the default before Android 12)."""
+    value = _as_bool(comp["attrs"].get("exported"))
+    return value if value is not None else bool(_intent_actions(comp))
+
+
 def summarize_manifest(root: dict[str, Any]) -> dict[str, Any]:
     package = root["attrs"].get("package", "")
 
@@ -230,6 +252,9 @@ def summarize_manifest(root: dict[str, Any]) -> dict[str, Any]:
         "permissions": [],
         "debuggable": False,
         "uses_cleartext_traffic": None,
+        "allow_backup": None,              # None = not set (Android then allows backup)
+        "network_security_config": None,
+        "exported_activities": [],         # other apps can open these (launcher screens left out)
         "activities": [],
         "services": [],
         "receivers": [],
@@ -248,11 +273,16 @@ def summarize_manifest(root: dict[str, Any]) -> dict[str, Any]:
         elif tag == "application":
             summary["debuggable"] = bool(_as_bool(attrs.get("debuggable")))
             summary["uses_cleartext_traffic"] = _as_bool(attrs.get("usesCleartextTraffic"))
+            summary["allow_backup"] = _as_bool(attrs.get("allowBackup"))
+            nsc = attrs.get("networkSecurityConfig")
+            summary["network_security_config"] = str(nsc) if nsc not in (None, "") else None
             for comp in child["children"]:
                 ctag, cattrs = comp["tag"], comp["attrs"]
                 name = qualify(str(cattrs.get("name", "")))
                 if ctag in ("activity", "activity-alias"):
                     summary["activities"].append(name)
+                    if _is_exported(comp) and not _is_launcher(comp):
+                        summary["exported_activities"].append(name)
                 elif ctag == "service":
                     service = {"name": name,
                                "foreground_service_types": _fgs_types(cattrs.get("foregroundServiceType"))}
@@ -686,6 +716,27 @@ def allowlist_staleness(config: dict[str, Any], rules: dict[str, Any],
     return None
 
 
+def security_findings(m: dict[str, Any], rules: dict[str, Any]) -> list[dict[str, Any]]:
+    """Security hygiene (SEC-*): not Google Play policies, so INFO, and they never change the verdict."""
+    out: list[dict[str, Any]] = []
+    if m.get("allow_backup") is not False:
+        how = "android:allowBackup=true" if m.get("allow_backup") else "android:allowBackup is not set (default true)"
+        out.append(finding("SEC-001", "static", how))
+    if not m.get("network_security_config"):
+        out.append(finding("SEC-002", "static", "application has no android:networkSecurityConfig"))
+    exported = m.get("exported_activities") or []
+    if exported:
+        short = [e.rsplit(".", 1)[-1] for e in exported]
+        out.append(finding("SEC-003", "static", f"{len(exported)} activit{'y' if len(exported) == 1 else 'ies'} "
+                           f"other apps can open: {', '.join(short[:12])}{' and more' if len(short) > 12 else ''}",
+                           activities=exported))
+    runtime = sorted(p for p in m.get("permissions", []) if p in set(rules.get("runtime_permissions", [])))
+    if runtime:
+        out.append(finding("SEC-004", "static", f"{len(runtime)} permission(s) the user is asked for: "
+                           + ", ".join(p.rsplit(".", 1)[-1] for p in runtime), permissions=runtime))
+    return out
+
+
 def analyze_static(facts: dict[str, Any], config: dict[str, Any], rules: dict[str, Any],
                    data_safety: dict[str, Any] | None = None, today: date | None = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
@@ -730,6 +781,11 @@ def analyze_static(facts: dict[str, Any], config: dict[str, Any], rules: dict[st
         out.append(finding("TECH-002", "static", "application android:debuggable=true"))
     if m.get("uses_cleartext_traffic") is True:
         out.append(finding("TECH-003", "static", "application android:usesCleartextTraffic=true"))
+    elif m.get("uses_cleartext_traffic") is None and not m.get("network_security_config") \
+            and target is not None and target < 28:
+        out.append(finding("TECH-003", "static", f"usesCleartextTraffic is not set and targetSdkVersion={target} "
+                           "(below 28 Android allows cleartext by default)"))
+    out.extend(security_findings(m, rules))
 
     for perm in sorted(perms):
         rule_id = rules["sensitive_permissions"].get(perm)
@@ -843,7 +899,7 @@ if __name__ == "__main__":  # pragma: no cover - convenience entrypoint
     import json
     import sys
 
-    from scanner.common import load_config, load_rules
+    from policy_assistant.scanner.common import load_config, load_rules
 
     if len(sys.argv) < 2:
         print("usage: python -m scanner.static_audit <app.apk|app.aab> [app_config.json]")
