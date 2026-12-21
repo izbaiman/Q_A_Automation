@@ -1,0 +1,67 @@
+{
+  "package_name": "com.example.kidsgame",
+  "app_name": "Example Kids Game",
+  "target_audience": "kids",
+  "content_rating": "Everyone",
+  "privacy_policy_url": "https://example.com/privacy",
+  "data_safety_file": "sample_data_safety.json",
+  "first_party_domains": [
+    "example.com",
+    "api.example.com"
+  ],
+  "features": {
+    "ads": true,
+    "iap": false,
+    "subscriptions": false,
+    "accounts": false,
+    "ugc": false,
+    "health": false,
+    "finance": false,
+    "gambling": false,
+    "news": false,
+    "ai_generated": false,
+    "social": false
+  },
+  "policy_answers": {},
+  "families_sdk_allowlist_last_verified": "2026-12-11",
+  "families_sdk_allowlist": [
+    "Google Mobile Ads (AdMob)",
+    "Google Ad Manager (IMA / PAL)",
+    "Unity Ads",
+    "Liftoff Monetize (Vungle)",
+    "Chartboost",
+    "InMobi",
+    "DT Exchange (Fyber)",
+    "Kidoz",
+    "SuperAwesome",
+    "AdColony",
+    "HyprMX",
+    "AddApptr (AATKit)"
+  ],
+  "known_identifiers": {
+    "advertising_id": "",
+    "android_id": "",
+    "email": "",
+    "phone": ""
+  },
+  "dynamic": {
+    "proxy_host_from_emulator": "10.0.2.2",
+    "proxy_port": 8080,
+    "grant_runtime_permissions": true
+  },
+  "ollama": {
+    "enabled": true,
+    "url": "http://localhost:11434",
+    "text_model": "llama3.1",
+    "vision_model": "llava",
+    "timeout_seconds": 120
+  },
+  "ai_review": {
+    "provider": "ollama",
+    "claude_model": "claude-opus-5-5",
+    "claude_effort": "medium",
+    "max_screens": 12,
+    "min_confidence": "medium",
+    "affects_verdict": false
+  }
+}

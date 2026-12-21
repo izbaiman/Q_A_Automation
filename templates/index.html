@@ -554,7 +554,8 @@ function renderAgentStatus(data) {
     if (agents.length === 0) {
         text.textContent = "No QA Agent connected";
         help.textContent = "To test on your own phone: download the QA Agent, run it, and plug in the phone " +
-                           "with USB debugging on. No phone? Use the Virtual tab.";
+                           "with USB debugging on." +
+                           (document.getElementById("tabVirtual").style.display !== "none" ? " No phone? Use the Virtual tab." : "");
     } else {
         const hosts = [...new Set(agents.map(a => a.hostname || "your PC"))].join(", ");
         if (ready > 0) {
@@ -919,7 +920,7 @@ socket.on("update", data => {
         const traceId = "tr_" + Math.random().toString(36).slice(2);
         // Store trace data on window for modal access
         window[traceId] = { stacktrace: data.stacktrace, meta: { device: data.device, activity, status: data.status } };
-        const btnLabel = hasCrash ? "View error →" : "View trace →";
+        const btnLabel = data.type === "POLICY" ? "Details →" : hasCrash ? "View error →" : "View trace →";
         observationCell += `
             <button class="btn-trace" onclick="openCrashModal('${escHtml(data.status)} — ${escHtml(activity)}', window['${traceId}'].stacktrace, window['${traceId}'].meta)">
                 ${btnLabel}

@@ -125,7 +125,8 @@
         {% if r.direct %}<a href="#direct">Direct-launch crashes ({{ r.direct|length }})</a>{% endif %}
         {% if r.warnings %}<a href="#warnings">Warnings ({{ r.warnings|length }})</a>{% endif %}
         {% for d in r.devices %}<a href="#device-{{ loop.index }}">{{ d.name }}</a>{% endfor %}
-        {% if r.policy %}<a href="#policy">Policy &amp; security</a>{% endif %}
+        {% if r.play %}<a href="#play">Google Play policy ({{ r.play.verdict }})</a>{% endif %}
+        {% if r.policy %}<a href="#policy">Security</a>{% endif %}
         {% if r.compat %}<a href="#forecast">Compatibility forecast</a>{% endif %}
         {% if r.system %}<a href="#runlog">Run log</a>{% endif %}
     </nav>
@@ -199,8 +200,39 @@
     {% endif %}
     {% endfor %}
 
+    {% if r.play %}
+    <h2 id="play">Google Play policy pre-check <span class="count">{{ r.play.findings|length }} finding(s)</span></h2>
+    <p class="lead">Checks of the build against Google Play's Developer Program Policies, run before you submit.
+       It looks at the APK only. The store listing, the Data Safety form and how ads behave on a phone are not
+       checked here{% if r.play.policies %}: of {{ r.play.policies }} policy areas, {{ r.play.cov.needs_answer or 0 }}
+       still need your answers{% endif %}. Use the full policy assistant for those.</p>
+    <div class="verdict {{ r.play.cls }}" style="margin:0 0 14px">
+        <div class="label">{{ r.play.verdict }}</div>
+        <div class="why">{{ r.play.summary }}</div>
+    </div>
+    {% for f in r.play.findings %}
+    <div class="card issue sev-{{ 'warn' if f.cls != 'bad' else 'bad' }}">
+        <div class="body">
+            <h3><span class="pill {{ f.cls }}">{{ f.severity }}</span> {{ f.plain_title or f.title }}
+                <span class="where">· {{ f.rule_id }} · {{ f.category }}</span></h3>
+            {% if f.why %}<div class="muted">{{ f.why }}</div>{% endif %}
+            {% if f.plain_fix %}<div class="steps-label">What to do</div><div>{{ f.plain_fix }}</div>{% endif %}
+            <details><summary>For your developer</summary>
+                <p style="margin:8px 0 4px"><b>{{ f.title }}</b>{% if f.policy_ref %} <span class="muted">({{ f.policy_ref }})</span>{% endif %}</p>
+                <p style="margin:4px 0">{{ f.remediation }}</p>
+                <pre>{{ f.evidence }}</pre>
+            </details>
+        </div>
+    </div>
+    {% else %}
+    <div class="card muted">No policy problems found in the build.</div>
+    {% endfor %}
+    <p class="muted" style="font-size:.78rem">Rulebook {{ r.play.rulebook }}{% if r.play.verified %} · policy map last compared with Google's pages on {{ r.play.verified }}{% endif %}.
+       A pre-flight check, not Google's review.</p>
+    {% endif %}
+
     {% if r.policy %}
-    <h2 id="policy">Policy &amp; security audit</h2>
+    <h2 id="policy">Security checks</h2>
     <table>
         <tr><th style="width:26%">Check</th><th style="width:16%">Result</th><th>Details</th></tr>
         {% for e in r.policy %}

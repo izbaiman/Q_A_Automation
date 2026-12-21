@@ -22,6 +22,10 @@ QA_SERVER_DEVICES     "1" = if the tester has no agent online, fall back to
 QA_VIRTUAL_PHONES     how many virtual phones the server may run at once for the
                       dashboard's "Virtual phone" panel (default 1, 0 = off)
 QA_VIRTUAL_IDLE_MINUTES  stop an unused virtual phone after this long (default 30)
+QA_POLICY_ASSISTANT   folder of the Google Play policy assistant (default: policy_assistant/
+                      in this project; "off" turns the Google Play policy check off)
+QA_POLICY_CONFIG      optional app config for that check (privacy policy URL, audience,
+                      features: see policy_assistant/examples/sample_app_config.json)
 HRANGO_LOGIN_URL      login API
 """
 import glob
@@ -200,6 +204,10 @@ SERVER_DEVICES = str(setting("QA_SERVER_DEVICES", "0")).lower() in ("1", "true",
 # Virtual phones run on this server and are used from the dashboard (each needs ~3 GB RAM).
 VIRTUAL_PHONES = int(setting("QA_VIRTUAL_PHONES", 1))
 VIRTUAL_IDLE_MINUTES = int(setting("QA_VIRTUAL_IDLE_MINUTES", 30))
+
+# Google Play policy pre-check of each uploaded APK (play_policy.py).
+POLICY_ASSISTANT = setting("QA_POLICY_ASSISTANT", os.path.join(ROOT, "policy_assistant"))
+POLICY_CONFIG = setting("QA_POLICY_CONFIG", "") or ""
 
 
 def lan_addresses():

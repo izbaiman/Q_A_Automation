@@ -1,0 +1,1073 @@
+{
+  "map_version": "2026.12",
+  "source": "Google Play Developer Program Policies (Policy Center)",
+  "policy_center_url": "https://support.google.com/googleplay/android-developer/topic/9858052",
+  "last_verified": "2026-12-11",
+  "notes": "Every policy area of the Policy Center, and how this tool covers it. auto = rule ids checked by a scan (grouped by the input the scan needs). ai = AI review rule ids. questions = things only the developer can know; 'ok' is the compliant answer, 'na' is always accepted. 'when' lists app features that must be true for the entry to apply. Edit freely; no code changes are needed.",
+  "features": {
+    "ads": {
+      "label": "The app shows ads",
+      "detect": "ad_sdk"
+    },
+    "kids": {
+      "label": "The target audience includes children under 13",
+      "detect": "audience"
+    },
+    "iap": {
+      "label": "The app sells digital goods, content or virtual currency",
+      "detect": "billing"
+    },
+    "subscriptions": {
+      "label": "The app offers subscriptions"
+    },
+    "accounts": {
+      "label": "Users can create an account or sign in",
+      "detect": "auth_sdk"
+    },
+    "ugc": {
+      "label": "Users can post or share content that other users see"
+    },
+    "health": {
+      "label": "The app has health, medical or fitness features",
+      "detect": "health_permission"
+    },
+    "finance": {
+      "label": "The app offers loans, trading, crypto or other financial services"
+    },
+    "gambling": {
+      "label": "The app has real-money gambling, betting or paid contests"
+    },
+    "news": {
+      "label": "The app presents itself as a news app"
+    },
+    "ai_generated": {
+      "label": "The app generates content with AI (chatbot, image or voice generation)"
+    },
+    "social": {
+      "label": "The app has dating, social networking, or chat with strangers"
+    }
+  },
+  "areas": [
+    {
+      "id": "restricted_content",
+      "title": "Restricted Content",
+      "policies": [
+        {
+          "id": "RC-CHILD",
+          "title": "Child Endangerment",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9878809",
+          "summary": "No content that sexualises minors or endangers children; apps that appeal to children must not contain adult themes.",
+          "ai": [
+            "AI-004"
+          ],
+          "questions": [
+            {
+              "id": "SELF-RC-01",
+              "text": "Is the app free of any content that sexualises minors, and free of adult themes if it appeals to children?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove the content. Google removes apps for this immediately and reports child sexual abuse material to the authorities."
+            },
+            {
+              "id": "SELF-RC-16",
+              "when": [
+                "social"
+              ],
+              "severity": "BLOCK",
+              "ok": "yes",
+              "text": "Does the app meet Google's Child Safety Standards: published standards against child sexual abuse and exploitation, in-app reporting, and a named child-safety contact?",
+              "fix": "Publish your child-safety standards, add an in-app way to report concerns, and enter a child-safety contact in Play Console."
+            }
+          ]
+        },
+        {
+          "id": "RC-INAPPROPRIATE",
+          "title": "Inappropriate Content",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9878810",
+          "summary": "No sexual content, hate speech, graphic violence, terrorist content, bullying, or content that sells weapons, drugs, tobacco or alcohol.",
+          "ai": [
+            "AI-004"
+          ],
+          "questions": [
+            {
+              "id": "SELF-RC-02",
+              "text": "Is the app free of sexual content, graphic or gratuitous violence, hate speech, terrorist content, bullying and self-harm content?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove or moderate the content. Fictional violence in games is allowed only when it is not gratuitous and the content rating reflects it."
+            },
+            {
+              "id": "SELF-RC-03",
+              "text": "Is the app free of features that sell or help buy weapons, explosives, illegal drugs, tobacco, vapes or alcohol?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove the sales feature. Play does not allow apps that facilitate the sale of these products."
+            }
+          ]
+        },
+        {
+          "id": "RC-FINANCE",
+          "title": "Financial Services",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9876821",
+          "when": [
+            "finance"
+          ],
+          "summary": "Financial apps must be licensed where required, disclose loan terms, and complete the financial features declaration.",
+          "questions": [
+            {
+              "id": "SELF-RC-04",
+              "text": "Have you completed the Financial features declaration in Play Console and do you hold the licences required in every country you distribute to?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Complete Play Console > App content > Financial features and upload licence documents where asked."
+            },
+            {
+              "id": "SELF-RC-05",
+              "text": "If the app offers personal loans: does the listing state the APR, repayment period and a cost example, and is full repayment never required in 60 days or less?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add the required loan disclosures to the description and privacy policy, and remove short-term loan products."
+            }
+          ]
+        },
+        {
+          "id": "RC-GAMBLING",
+          "title": "Real-Money Gambling, Games and Contests",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9877032",
+          "when": [
+            "gambling"
+          ],
+          "summary": "Real-money gambling is allowed only for licensed operators in approved countries, with age gating and an adult content rating.",
+          "questions": [
+            {
+              "id": "SELF-RC-06",
+              "text": "Are you an approved, licensed operator in every country where the app is available, is the app free to download, rated for adults only and gated against under-age users?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Apply through Google's gambling application form, restrict distribution to licensed countries and add age gating."
+            }
+          ]
+        },
+        {
+          "id": "RC-ILLEGAL",
+          "title": "Illegal Activities",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9878877",
+          "summary": "No apps that facilitate or promote illegal activities.",
+          "questions": [
+            {
+              "id": "SELF-RC-07",
+              "text": "Is the app free of content or features that facilitate illegal activities (for example selling prescription drugs without a prescription, or instructions for crimes)?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove the feature or content."
+            }
+          ]
+        },
+        {
+          "id": "RC-UGC",
+          "title": "User Generated Content",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9876937",
+          "when": [
+            "ugc"
+          ],
+          "summary": "Apps with user content need terms of use, moderation, in-app reporting and blocking.",
+          "questions": [
+            {
+              "id": "SELF-RC-08",
+              "text": "Must users accept your terms of use or content policy before they can create or upload content?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add an acceptance step before the first post or upload."
+            },
+            {
+              "id": "SELF-RC-09",
+              "text": "Can users report objectionable content and users, and block other users, from inside the app?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add in-app report and block actions on content and profiles."
+            },
+            {
+              "id": "SELF-RC-10",
+              "text": "Do you moderate user content and act on reports (remove content, ban abusive users)?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Set up moderation that is proportionate to the amount of content, and act on reports."
+            }
+          ]
+        },
+        {
+          "id": "RC-HEALTH",
+          "title": "Health Content and Services",
+          "url": "https://support.google.com/googleplay/android-developer/answer/16679511",
+          "when": [
+            "health"
+          ],
+          "summary": "Health apps need the health apps declaration, accurate claims, and disclaimers when they are not medical devices.",
+          "auto": {
+            "static": [
+              "PERM-014"
+            ]
+          },
+          "questions": [
+            {
+              "id": "SELF-RC-11",
+              "text": "Have you completed the Health apps declaration in Play Console?",
+              "ok": "yes",
+              "severity": "WARN",
+              "fix": "Complete Play Console > App content > Health apps."
+            },
+            {
+              "id": "SELF-RC-12",
+              "text": "Does the app avoid misleading or unproven health claims, and state clearly if it is not a medical device?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove unproven claims and add a disclaimer in the description and in the app."
+            }
+          ]
+        },
+        {
+          "id": "RC-BLOCKCHAIN",
+          "title": "Blockchain-based Content",
+          "url": "https://support.google.com/googleplay/android-developer/answer/13607354",
+          "when": [
+            "finance"
+          ],
+          "summary": "Tokenised digital assets must be declared and must not be used for gambling mechanics.",
+          "questions": [
+            {
+              "id": "SELF-RC-13",
+              "text": "If the app sells or lets users earn tokens or NFTs: is that declared in Play Console, and can they never be used to wager or win prizes of unknown value?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Declare blockchain content in Play Console and remove loot-box or wagering mechanics tied to tokens."
+            }
+          ]
+        },
+        {
+          "id": "RC-AI",
+          "title": "AI-Generated Content",
+          "url": "https://support.google.com/googleplay/android-developer/answer/13985936",
+          "when": [
+            "ai_generated"
+          ],
+          "summary": "Generative AI apps must prevent prohibited content and let users report offensive output in the app.",
+          "questions": [
+            {
+              "id": "SELF-RC-14",
+              "text": "Can users report or flag offensive AI-generated content without leaving the app?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add an in-app report or flag action on generated content and use the reports to improve filtering."
+            },
+            {
+              "id": "SELF-RC-15",
+              "text": "Do you have safeguards that stop the AI producing prohibited content (sexual content involving minors, non-consensual deepfakes, content that enables fraud or harm)?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add prompt and output filtering, and test it against Google's restricted content list."
+            }
+          ]
+        },
+        {
+          "id": "RC-AGE",
+          "title": "Age-Restricted Content and Functionality",
+          "url": "https://support.google.com/googleplay/android-developer/answer/16302250",
+          "when": [
+            "social"
+          ],
+          "summary": "Dating, gambling, random-connection and anonymous-chat apps must use Play Console tools to block minors.",
+          "questions": [
+            {
+              "id": "SELF-RC-17",
+              "text": "Do you use Play Console's age-restriction settings so that minors cannot get the app?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Turn on the age restriction for the app in Play Console and keep minors out in the app as well."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "impersonation_ip",
+      "title": "Impersonation and Intellectual Property",
+      "policies": [
+        {
+          "id": "IMP",
+          "title": "Impersonation",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9888374",
+          "summary": "The app, icon, title and developer name must not imply a relationship with another company, developer or government body.",
+          "ai": [
+            "AI-006",
+            "AI-009"
+          ],
+          "questions": [
+            {
+              "id": "SELF-IMP-01",
+              "text": "Are the app name, icon, developer name and listing free of anything that implies it comes from or is endorsed by a company, developer or government body that has not authorised it?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Rename and redesign so the app cannot be confused with another brand, or get written authorisation and submit it to Google."
+            }
+          ]
+        },
+        {
+          "id": "IP",
+          "title": "Intellectual Property",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9888072",
+          "summary": "No unauthorised use of copyrighted work, trademarks or counterfeit goods, and no features that encourage infringement.",
+          "ai": [
+            "AI-006"
+          ],
+          "questions": [
+            {
+              "id": "SELF-IP-01",
+              "text": "Do you own, or have documented permission for, every character, image, sound, music track, video, font and trademark in the app and its listing?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Replace unlicensed assets or obtain a licence. Keep the paperwork: Google asks for it after a takedown."
+            },
+            {
+              "id": "SELF-IP-02",
+              "text": "Is the app free of features that help users infringe copyright (for example downloading from streaming services without permission)?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove the feature."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "privacy_deception_abuse",
+      "title": "Privacy, Deception and Device Abuse",
+      "policies": [
+        {
+          "id": "PRIV-USERDATA",
+          "title": "User Data",
+          "url": "https://support.google.com/googleplay/android-developer/answer/10144311",
+          "summary": "Be transparent about data: privacy policy, accurate Data safety form, prominent disclosure and consent, account deletion.",
+          "auto": {
+            "config": [
+              "DS-003"
+            ],
+            "static": [
+              "DS-002",
+              "API-001",
+              "API-003"
+            ],
+            "network": [
+              "DS-001",
+              "DS-004",
+              "DS-005",
+              "NET-001"
+            ]
+          },
+          "questions": [
+            {
+              "id": "SELF-PRIV-01",
+              "text": "Does the Data safety form in Play Console match everything your app and its SDKs collect and share?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Update Play Console > App content > Data safety. Use each SDK's data-disclosure page, and give this tool your declaration file so it can cross-check."
+            },
+            {
+              "id": "SELF-PRIV-02",
+              "text": "Before collecting personal or sensitive data in a way users would not expect, does the app show a prominent in-app disclosure and ask for consent?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add a disclosure screen (not only in the privacy policy) that says what is collected and why, with an explicit accept action before collection starts."
+            },
+            {
+              "id": "SELF-PRIV-03",
+              "text": "Is the privacy policy linked inside the app as well as in the store listing?",
+              "ok": "yes",
+              "severity": "WARN",
+              "fix": "Add a privacy policy link in the app's settings or about screen."
+            },
+            {
+              "id": "SELF-PRIV-04",
+              "when": [
+                "accounts"
+              ],
+              "text": "Can users delete their account and its data from inside the app, and through a web link that you entered in Play Console?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add an in-app account deletion path and a public web page for deletion requests, then enter the link under Data safety > Account deletion."
+            }
+          ]
+        },
+        {
+          "id": "PRIV-PERMISSIONS",
+          "title": "Permissions and APIs that Access Sensitive Information",
+          "url": "https://support.google.com/googleplay/android-developer/answer/16558241",
+          "summary": "Request only permissions needed for user-facing features; several permissions need a Play Console declaration.",
+          "auto": {
+            "static": [
+              "PERM-001",
+              "PERM-002",
+              "PERM-003",
+              "PERM-004",
+              "PERM-005",
+              "PERM-006",
+              "PERM-007",
+              "PERM-008",
+              "PERM-009",
+              "PERM-010",
+              "PERM-011",
+              "PERM-012",
+              "PERM-013",
+              "PERM-014"
+            ]
+          },
+          "questions": [
+            {
+              "id": "SELF-PRIV-05",
+              "text": "Does the app request only permissions needed for features the user can see, at the moment the feature is used?",
+              "ok": "yes",
+              "severity": "WARN",
+              "fix": "Remove unused permissions (including ones merged in by SDKs) and move requests to the point of use."
+            }
+          ]
+        },
+        {
+          "id": "PRIV-DEVICE",
+          "title": "Device and Network Abuse",
+          "url": "https://support.google.com/googleplay/android-developer/answer/16559646",
+          "summary": "No interfering with the device, other apps or networks, and no executable code downloaded from outside Google Play.",
+          "auto": {
+            "static": [
+              "API-002",
+              "PERM-003",
+              "PERM-004"
+            ]
+          },
+          "questions": [
+            {
+              "id": "SELF-PRIV-06",
+              "text": "Does the app avoid downloading executable code (dex, native libraries, scripts that change app behaviour) from anywhere other than Google Play?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Ship all code in the build. Remote configuration and content are fine; remotely loaded code is not."
+            }
+          ]
+        },
+        {
+          "id": "PRIV-DECEPTIVE",
+          "title": "Deceptive Behavior",
+          "url": "https://support.google.com/googleplay/android-developer/answer/17006354",
+          "summary": "The app must do what it says: no misleading claims, hidden functions, fake system warnings or manipulated media.",
+          "ai": [
+            "AI-005",
+            "AI-008"
+          ],
+          "questions": [
+            {
+              "id": "SELF-PRIV-07",
+              "text": "Does the app do exactly what its listing says, with no hidden features and no claims it cannot deliver?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Align the listing with the real functionality and remove undeclared features."
+            },
+            {
+              "id": "SELF-PRIV-08",
+              "text": "Is the app free of fake system messages, fake virus or battery warnings, and fake prize or reward claims?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove them, including from ad creatives you control."
+            }
+          ]
+        },
+        {
+          "id": "PRIV-MISREP",
+          "title": "Misrepresentation",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9888689",
+          "summary": "Developers must not hide or misstate who they are, where they are based or what the app is for.",
+          "questions": [
+            {
+              "id": "SELF-PRIV-09",
+              "text": "Do the developer account and listing state accurately who you are and what the app is for?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Correct the developer profile and listing."
+            }
+          ]
+        },
+        {
+          "id": "PRIV-TARGETAPI",
+          "title": "Target API Level and technical requirements",
+          "url": "https://support.google.com/googleplay/android-developer/answer/16561298",
+          "summary": "New apps and updates must target a recent Android API level and support 16 KB page sizes; release builds must not be debuggable.",
+          "auto": {
+            "static": [
+              "TECH-001",
+              "TECH-002",
+              "TECH-003",
+              "TECH-004",
+              "TECH-005",
+              "TECH-006",
+              "TECH-007",
+              "TECH-008"
+            ]
+          }
+        },
+        {
+          "id": "PRIV-SDK",
+          "title": "SDK Requirements",
+          "url": "https://support.google.com/googleplay/android-developer/answer/13323374",
+          "summary": "You are responsible for what every SDK in your app does with user data.",
+          "auto": {
+            "static": []
+          },
+          "questions": [
+            {
+              "id": "SELF-PRIV-10",
+              "text": "Have you checked that every third-party SDK in the app follows Play policy and does not sell or misuse user data?",
+              "ok": "yes",
+              "severity": "WARN",
+              "fix": "Review the SDK list in this report against Google Play SDK Index, and update or remove SDKs it marks as outdated or policy-violating."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "monetization_ads",
+      "title": "Monetization and Ads",
+      "policies": [
+        {
+          "id": "MON-PAYMENTS",
+          "title": "Payments",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9858738",
+          "when": [
+            "iap"
+          ],
+          "summary": "Digital goods and services must be sold through Google Play's billing system; loot box odds must be disclosed.",
+          "auto": {
+            "static": [
+              "PAY-001",
+              "PAY-002"
+            ],
+            "listing": [
+              "LIST-009"
+            ]
+          },
+          "ai": [
+            "AI-007"
+          ],
+          "questions": [
+            {
+              "id": "SELF-MON-01",
+              "text": "Are all digital goods, content unlocks and virtual currency sold through Google Play's billing system (or a billing programme Google has approved for you)?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Move digital purchases to Play Billing. Other payment methods are allowed only for physical goods and services, or under an approved alternative billing programme."
+            },
+            {
+              "id": "SELF-MON-02",
+              "text": "If the app sells randomised items (loot boxes, gacha): are the odds of each item shown before purchase?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Show the odds on the purchase screen, close to the buy button."
+            }
+          ]
+        },
+        {
+          "id": "MON-SUBS",
+          "title": "Subscriptions",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9900533",
+          "when": [
+            "subscriptions"
+          ],
+          "summary": "Subscription offers must be clear about price, billing period, what is included and how to cancel.",
+          "ai": [
+            "AI-007"
+          ],
+          "questions": [
+            {
+              "id": "SELF-MON-03",
+              "text": "Does the subscription screen show the price, billing period, what is included, and when a free trial turns into a paid subscription?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Show full price and renewal terms before the purchase button, with the same prominence as any trial offer."
+            },
+            {
+              "id": "SELF-MON-04",
+              "text": "Can users find out how to cancel or manage the subscription from inside the app?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add a manage-subscription link in settings that opens the Play subscription centre."
+            }
+          ]
+        },
+        {
+          "id": "MON-ADS",
+          "title": "Ads",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9857753",
+          "when": [
+            "ads"
+          ],
+          "summary": "Ads must not be deceptive or disruptive, must stay inside the app, and must suit the app's content rating.",
+          "auto": {
+            "runtime": [
+              "BAE-001",
+              "BAE-002",
+              "BAE-003",
+              "BAE-004",
+              "BAE-005",
+              "BAE-006",
+              "BAE-007",
+              "BAE-008"
+            ],
+            "network": [
+              "ADS-001",
+              "ADS-002"
+            ],
+            "static": [
+              "API-004"
+            ],
+            "listing": [
+              "LIST-008"
+            ]
+          },
+          "ai": [
+            "AI-001",
+            "AI-002",
+            "AI-003"
+          ],
+          "questions": [
+            {
+              "id": "SELF-MON-05",
+              "text": "Are full-screen ads shown only at natural breaks (between levels, after a task is finished) and never while the user is playing or in the middle of something?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Move interstitials to transition points and add a frequency cap."
+            },
+            {
+              "id": "SELF-MON-06",
+              "text": "Do ads appear only inside the app: never on the lock screen, in notifications, as home-screen shortcuts or over other apps?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove out-of-app ad placements and any SDK that provides them."
+            },
+            {
+              "id": "SELF-MON-07",
+              "text": "Are ads clearly distinguishable from app content, and kept away from buttons where accidental taps are likely?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Separate ads from controls and label native ads as ads."
+            },
+            {
+              "id": "SELF-MON-08",
+              "text": "Is 'Contains ads' set to Yes in Play Console?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Set Play Console > App content > Ads to 'Yes, my app contains ads'."
+            },
+            {
+              "id": "SELF-MON-09",
+              "text": "Do rewarded ads play only when the user chooses to watch, and is the promised reward always given?",
+              "ok": "yes",
+              "severity": "WARN",
+              "fix": "Make rewarded ads opt-in with a clear prompt and grant the reward on completion."
+            }
+          ]
+        },
+        {
+          "id": "MON-FAMADS",
+          "title": "Families Ads and Monetization",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9893335",
+          "when": [
+            "kids",
+            "ads"
+          ],
+          "summary": "Ads shown to children must come from Families self-certified SDKs, be child-appropriate and not use interest-based targeting.",
+          "auto": {
+            "static": [
+              "SDK-001",
+              "SDK-002",
+              "SDK-003",
+              "SDK-004"
+            ],
+            "network": [
+              "FAM-001",
+              "FAM-002",
+              "ADS-002"
+            ],
+            "runtime": [
+              "FAM-004"
+            ]
+          },
+          "ai": [
+            "AI-003",
+            "AI-010"
+          ],
+          "questions": [
+            {
+              "id": "SELF-MON-10",
+              "text": "Is interest-based advertising and remarketing turned off for child users in every ad SDK?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Enable child-directed or COPPA mode in each ad SDK before it initialises."
+            },
+            {
+              "id": "SELF-MON-11",
+              "text": "Are ad formats suitable for children: every interrupting ad closeable after 5 seconds, no interstitial at launch, one ad placement per screen, and ads clearly separated from game content?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Follow the Families ad format requirements: closeable ads, one placement per screen, no ads that look like game content."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store_listing",
+      "title": "Store Listing and Promotion",
+      "policies": [
+        {
+          "id": "STORE-PROMO",
+          "title": "App Promotion",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9899004",
+          "summary": "No deceptive promotion: misleading ads, forced redirects to Play, or unsolicited SMS.",
+          "questions": [
+            {
+              "id": "SELF-STORE-01",
+              "text": "Is the app promoted only through honest channels: no misleading ads, no pages that redirect to Google Play without a user action, no unsolicited SMS?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Stop the campaign or partner responsible. You are accountable for ad networks and affiliates that promote your app."
+            }
+          ]
+        },
+        {
+          "id": "STORE-META",
+          "title": "Metadata",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9898842",
+          "summary": "Title, icon, developer name, descriptions and screenshots must be accurate, within length limits, and free of promotional wording, keyword stuffing and testimonials.",
+          "auto": {
+            "listing": [
+              "LIST-001",
+              "LIST-002",
+              "LIST-003",
+              "LIST-004",
+              "LIST-005",
+              "LIST-006",
+              "LIST-007",
+              "LIST-010",
+              "LIST-012",
+              "LIST-011"
+            ]
+          },
+          "ai": [
+            "AI-008"
+          ],
+          "questions": [
+            {
+              "id": "SELF-STORE-02",
+              "text": "Do the screenshots and video show the real in-app experience, without misleading edits?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Replace them with captures from the current build."
+            }
+          ]
+        },
+        {
+          "id": "STORE-RATINGS",
+          "title": "User Ratings, Reviews and Installs",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9898684",
+          "summary": "No fake or incentivised ratings, reviews or installs.",
+          "questions": [
+            {
+              "id": "SELF-STORE-03",
+              "text": "Do you avoid rewarding users for ratings or reviews, buying reviews, and using install-boosting services?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove incentives tied to ratings and stop any paid install or review campaign. Use the in-app review API without conditions."
+            }
+          ]
+        },
+        {
+          "id": "STORE-RATING",
+          "title": "Content Ratings",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9898843",
+          "summary": "Every app needs an accurate content rating from the Play Console questionnaire.",
+          "auto": {
+            "network": [
+              "ADS-001"
+            ]
+          },
+          "ai": [
+            "AI-003",
+            "AI-004"
+          ],
+          "questions": [
+            {
+              "id": "SELF-STORE-04",
+              "text": "Have you answered the content rating questionnaire accurately, and repeated it after any change to the app's content?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Redo Play Console > App content > Content rating."
+            }
+          ]
+        },
+        {
+          "id": "STORE-NEWS",
+          "title": "News",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9935326",
+          "when": [
+            "news"
+          ],
+          "summary": "News apps must declare themselves, show sources and ownership, and provide contact details.",
+          "questions": [
+            {
+              "id": "SELF-STORE-05",
+              "text": "Have you completed the News apps declaration, and does the app show the source of each article and valid contact information for the publisher?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Complete Play Console > App content > News apps and add source, ownership and contact details in the app."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spam_functionality",
+      "title": "Spam, Functionality and User Experience",
+      "policies": [
+        {
+          "id": "SPAM",
+          "title": "Spam",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9899034",
+          "summary": "No repetitive or low-value apps: clones, template apps, web wrappers for sites you do not own, apps made mainly to show ads.",
+          "auto": {
+            "runtime": [
+              "BAE-003"
+            ]
+          },
+          "questions": [
+            {
+              "id": "SELF-SPAM-01",
+              "text": "Is the app meaningfully different from other apps on Google Play, including your own (not a template or reskin of the same app)?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Merge near-identical apps into one, or add distinct content and features."
+            },
+            {
+              "id": "SELF-SPAM-02",
+              "text": "Does the app offer more than a wrapper around a website you do not own, or a page of affiliate links?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add native functionality or get the site owner's permission."
+            }
+          ]
+        },
+        {
+          "id": "FUNC",
+          "title": "Minimum Functionality",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9898783",
+          "summary": "Apps must be stable, responsive and useful: no crashes, broken features or test builds.",
+          "auto": {
+            "runtime": [
+              "RUN-001"
+            ]
+          },
+          "questions": [
+            {
+              "id": "SELF-FUNC-01",
+              "text": "Does the release build install, open and work without crashes or freezes on recent Android versions?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Fix crashes before submitting. Check the pre-launch report in Play Console after upload."
+            },
+            {
+              "id": "SELF-FUNC-02",
+              "when": [
+                "accounts"
+              ],
+              "text": "If parts of the app need a login: have you given Google working test credentials under Play Console > App content > App access?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Add a reusable test account with access to all features. Reviewers reject apps they cannot get into."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "malware_muws",
+      "title": "Malware and Mobile Unwanted Software",
+      "policies": [
+        {
+          "id": "MALWARE",
+          "title": "Malware",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9888380",
+          "summary": "No code that harms users, their data or their device, including code inside third-party SDKs.",
+          "auto": {
+            "static": [
+              "API-002"
+            ]
+          },
+          "questions": [
+            {
+              "id": "SELF-MAL-01",
+              "text": "Does all code in the build, including SDKs, come from sources you trust, with no hidden data collection, premium SMS or behaviour hidden from the user?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove SDKs you cannot vouch for and rebuild from clean sources."
+            }
+          ]
+        },
+        {
+          "id": "MUWS",
+          "title": "Mobile Unwanted Software",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9970222",
+          "summary": "Software must be transparent about what it does: no ad fraud (hidden ads, auto-clicks, out-of-app pop-ups), no ads in or imitation of system notifications, no pretending to be another app.",
+          "ai": [
+            "AI-001",
+            "AI-005"
+          ],
+          "questions": [
+            {
+              "id": "SELF-MAL-02",
+              "text": "Is the app free of hidden or auto-clicked ads, and free of screens that imitate the Android system or other apps?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove the behaviour and the SDK that causes it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "families",
+      "title": "Families",
+      "policies": [
+        {
+          "id": "FAM-DESIGN",
+          "title": "Families Policy Requirements",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9893335",
+          "when": [
+            "kids"
+          ],
+          "summary": "Apps for children need child-appropriate content, an accurate target audience declaration, and must not collect location or advertising identifiers from children.",
+          "auto": {
+            "static": [
+              "FAM-003",
+              "SDK-002"
+            ],
+            "network": [
+              "FAM-002"
+            ]
+          },
+          "ai": [
+            "AI-010"
+          ],
+          "questions": [
+            {
+              "id": "SELF-FAM-01",
+              "text": "Is everything a child can reach in the app appropriate for children, including links, social features and ads?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Remove or gate (behind a parental gate) anything not suitable for children."
+            },
+            {
+              "id": "SELF-FAM-02",
+              "text": "Have you declared the correct age groups under Play Console > App content > Target audience and content?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Update the target audience declaration so it matches who the app is really for."
+            },
+            {
+              "id": "SELF-FAM-03",
+              "text": "Does the app comply with children's privacy laws (COPPA, GDPR) and avoid collecting personal data from children without verifiable parental consent?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Stop the collection or add verifiable parental consent, and configure every SDK for child-directed treatment."
+            }
+          ]
+        },
+        {
+          "id": "FAM-SDK",
+          "title": "Families Self-Certified Ads SDK Program",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9900633",
+          "when": [
+            "kids",
+            "ads"
+          ],
+          "summary": "Ads served to children must come only from SDKs on Google's Families self-certified list.",
+          "auto": {
+            "static": [
+              "SDK-001",
+              "SDK-004"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "title": "Other Programs",
+      "policies": [
+        {
+          "id": "OTHER",
+          "title": "Wear OS, Android TV, Android Auto and other form factors",
+          "url": "https://support.google.com/googleplay/android-developer/topic/9858052",
+          "summary": "Apps distributed for other device types must also meet that programme's requirements.",
+          "questions": [
+            {
+              "id": "SELF-OTHER-01",
+              "text": "If you distribute for Wear OS, Android TV, Android Auto or another form factor: have you checked that programme's extra requirements?",
+              "ok": "yes",
+              "severity": "WARN",
+              "fix": "Read the programme's policy page in the Policy Center before opting in."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "Play Console requirements",
+      "policies": [
+        {
+          "id": "CONSOLE-DECL",
+          "title": "App content declarations",
+          "url": "https://support.google.com/googleplay/android-developer/answer/9859455",
+          "summary": "Every app must complete the declarations under Play Console > App content before it can be published.",
+          "questions": [
+            {
+              "id": "SELF-CON-01",
+              "text": "Have you completed every declaration under Play Console > App content: privacy policy, ads, app access, content rating, target audience, data safety, financial features and health apps (plus news and government apps if they apply)?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Open Play Console > Policy and programs > App content and finish every item that shows as incomplete."
+            }
+          ]
+        },
+        {
+          "id": "CONSOLE-ACCOUNT",
+          "title": "Developer account requirements",
+          "url": "https://support.google.com/googleplay/android-developer/answer/10788890",
+          "summary": "New personal accounts must run a closed test before production; some app types need an organisation account.",
+          "questions": [
+            {
+              "id": "SELF-CON-02",
+              "text": "If your personal developer account was created after 13 November 2023: have you run a closed test with at least 12 testers for 14 days in a row?",
+              "ok": "yes",
+              "severity": "WARN",
+              "fix": "Run the closed test first; Play Console will not open production access until it is done."
+            },
+            {
+              "id": "SELF-CON-03",
+              "text": "If this is a financial, health or medical, VPN or government app: is it published from an organisation developer account?",
+              "ok": "yes",
+              "severity": "BLOCK",
+              "fix": "Register an organisation account (it needs a D-U-N-S number) and transfer the app to it."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

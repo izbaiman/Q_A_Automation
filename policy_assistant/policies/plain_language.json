@@ -1,0 +1,380 @@
+{
+  "notes": "Plain-language wording for every rule in google_play_rules.json, for people who are not developers. 'title' says what is wrong, 'why' says why Google cares, 'fix' says what to do. The rulebook's own title and remediation stay as the technical version for the developer. tests/test_auditor.py checks that every rule has an entry here.",
+  "rules": {
+    "TECH-001": {
+      "title": "The app is built for an Android version that is too old",
+      "why": "Google Play refuses new apps and updates that are not built for a recent Android version.",
+      "fix": "Ask your developer to rebuild the app for the Android version Google currently requires (the 'target API level'), then test it again."
+    },
+    "TECH-005": {
+      "title": "The app will soon be built for too old an Android version",
+      "why": "The app passes the lower limit you set for this device type, but not the level Google requires for normal phone apps.",
+      "fix": "Ask your developer to raise the target Android version before the next update."
+    },
+    "TECH-006": {
+      "title": "Part of the app will not run on newer Android phones",
+      "why": "New Android devices use larger memory pages. Google Play rejects apps whose built-in code libraries are not prepared for that.",
+      "fix": "Ask your developer to rebuild the app with up-to-date build tools, and to update the game engine or any library that ships its own compiled code."
+    },
+    "TECH-007": {
+      "title": "The app file is packaged in a way newer Android phones reject",
+      "why": "New Android devices use larger memory pages, and a code library inside the app file is not lined up for them.",
+      "fix": "Ask your developer to rebuild with a current Android build plugin, which packages these libraries correctly."
+    },
+    "TECH-002": {
+      "title": "This is a test build, not a release build",
+      "why": "Google Play does not accept builds with debugging switched on, because they are less secure.",
+      "fix": "Ask your developer for the release version of the app and check that one instead."
+    },
+    "TECH-003": {
+      "title": "The app is allowed to send data without encryption",
+      "why": "Data sent over plain HTTP can be read by others on the same network, which conflicts with what most apps declare about data security.",
+      "fix": "Ask your developer to switch off unencrypted connections, or allow them only for the few addresses that truly need them."
+    },
+    "TECH-004": {
+      "title": "Could not tell which Android version the app is built for",
+      "why": "Without this the tool cannot check Google's Android version requirement.",
+      "fix": "Check a release build of the app. If this message stays, ask your developer to confirm the target Android version."
+    },
+    "PERM-001": {
+      "title": "The app asks for your location even when it is closed",
+      "why": "Google approves background location only when a main feature of the app needs it, and reviews each request by hand.",
+      "fix": "Remove it if no main feature needs it. If one does, fill in the background location form in Play Console with a short video, and explain it to users inside the app before asking."
+    },
+    "PERM-002": {
+      "title": "The app asks for access to contacts",
+      "why": "Contacts are personal data. Google expects a clear reason, a notice to the user and a matching Data Safety entry.",
+      "fix": "If the app does not need contacts, ask your developer to remove the permission (an added library may have brought it in). If it does, tell users why before asking and declare Contacts in the Data Safety form."
+    },
+    "PERM-003": {
+      "title": "The app asks to draw on top of other apps",
+      "why": "This permission is often abused to show ads or fake screens outside the app, which Google forbids.",
+      "fix": "Remove it unless a main feature needs to appear over other apps. Never use it for ads."
+    },
+    "PERM-004": {
+      "title": "The app asks to install other apps",
+      "why": "Google allows this only when installing apps is the main purpose of the app.",
+      "fix": "Remove the permission, or fill in the declaration for it in Play Console if installing apps is what your app is for."
+    },
+    "PERM-005": {
+      "title": "The app asks to see every app installed on the phone",
+      "why": "The list of installed apps is treated as personal data, and Google allows full access only for a short list of approved uses.",
+      "fix": "Ask your developer to request only the specific apps yours needs to work with. Keep full access only for an approved use, and declare it in Play Console."
+    },
+    "PERM-006": {
+      "title": "The app keeps running in the foreground and must declare why",
+      "why": "Since Android 14, every foreground service needs a stated type, and Google asks you to justify it in Play Console.",
+      "fix": "Ask your developer to confirm each foreground service has the matching type. Then fill in the foreground service declaration in Play Console (Google asks for a short video of the feature)."
+    },
+    "PERM-007": {
+      "title": "The app asks for text messages or the call log",
+      "why": "Google allows these only for apps that are the phone's default SMS or dialer app, or that have an approved exception.",
+      "fix": "Remove these permissions unless your app is a default SMS or phone app, or Google has approved an exception for you."
+    },
+    "PERM-008": {
+      "title": "The app asks for access to all files on the device",
+      "why": "Google allows this only when managing files is the app's main purpose, such as a file manager or backup app.",
+      "fix": "Ask your developer to use Android's file picker instead. Keep full access only if it is the core of the app, and fill in the All files access declaration in Play Console."
+    },
+    "PERM-009": {
+      "title": "The app asks for access to all photos and videos",
+      "why": "Google requires apps that only occasionally need a photo to use Android's photo picker instead of full gallery access.",
+      "fix": "Ask your developer to switch to the photo picker and remove these permissions. Keep them only if gallery access is the core of the app, and fill in the declaration in Play Console."
+    },
+    "PERM-010": {
+      "title": "The app includes an accessibility service",
+      "why": "Accessibility services can read and control the whole screen, so Google reviews every use closely.",
+      "fix": "Use it only for the purpose you declare. Fill in the Accessibility declaration in Play Console and explain it to users before they switch it on. If you did not add it on purpose, ask your developer which library did and remove it."
+    },
+    "PERM-011": {
+      "title": "The app asks to set exact alarms without asking the user",
+      "why": "Google allows this only for apps whose main job is an alarm, timer or calendar.",
+      "fix": "If your app is not one of those, ask your developer to remove this permission and use the version the user grants, or ordinary scheduled reminders."
+    },
+    "PERM-012": {
+      "title": "The app asks to take over the whole screen with notifications",
+      "why": "Since Android 14 this is kept for apps whose main job is alarms or calls.",
+      "fix": "If your app is not one of those, ask your developer to use a normal notification, or fill in the full-screen declaration in Play Console."
+    },
+    "PERM-013": {
+      "title": "The app includes a VPN service",
+      "why": "Google allows this only for apps whose main job is a VPN, with a few narrow exceptions.",
+      "fix": "If your app is a VPN, fill in the VPN declaration in Play Console and say what data it handles. If you did not add it on purpose, ask your developer which library did and remove it."
+    },
+    "PERM-014": {
+      "title": "The app asks for health data",
+      "why": "Health data is among the most sensitive kinds, and Google requires a declaration and a clear user benefit.",
+      "fix": "Ask only for the health data a visible feature needs, fill in the Health apps declaration in Play Console, and describe the use in your privacy policy."
+    },
+    "SDK-001": {
+      "title": "A children's app uses an ad provider Google has not approved for children",
+      "why": "Apps made only for children may show ads only through ad providers on Google's approved Families list.",
+      "fix": "Remove this ad provider or replace it with one on Google's Families list, and make sure you use at least the version the list names."
+    },
+    "SDK-002": {
+      "title": "A children's app can read the advertising ID",
+      "why": "Apps made only for children must not send the advertising ID, because it is used to track people.",
+      "fix": "Ask your developer to remove the advertising ID permission and switch every ad and analytics library to its children's mode."
+    },
+    "SDK-003": {
+      "title": "An app that children use includes a tracking or ad library not approved for children",
+      "why": "Libraries that are not on Google's Families list may only be used for users you know are not children.",
+      "fix": "For an ad library: show its ads only to users you have checked are adults, or replace it. For analytics: confirm the provider allows use with children and switch on its children's mode, or remove it."
+    },
+    "SDK-004": {
+      "title": "Your list of approved children's ad providers is out of date",
+      "why": "Google changes its Families list, so an old copy can wrongly pass or fail an ad provider.",
+      "fix": "Compare your list with Google's current Families Self-Certified Ads SDK list, update it, and set its 'last checked' date to today."
+    },
+    "API-001": {
+      "title": "The app's code can read a permanent phone identifier",
+      "why": "Identifiers that cannot be reset, such as the IMEI, must not be used for ads or analytics.",
+      "fix": "Ask your developer which part of the app uses it and make sure it is not used for ads or tracking. The resettable advertising ID is the allowed alternative."
+    },
+    "API-002": {
+      "title": "The app's code can load extra program code while it runs",
+      "why": "Google forbids apps from downloading program code from anywhere other than Google Play. Many ad libraries use this ability legitimately, with code that is already inside the app.",
+      "fix": "Ask your developer which library uses it and to confirm it only loads code that ships inside the app. Usually nothing needs to change."
+    },
+    "API-003": {
+      "title": "The app's code can list the other apps on the phone",
+      "why": "The list of installed apps is treated as personal data and must be declared if it is collected.",
+      "fix": "If the list is collected or sent anywhere, declare 'Installed apps' in the Data Safety form. Ask your developer to limit it to the apps yours needs to know about."
+    },
+    "API-004": {
+      "title": "The app uses the advertising ID but has not asked for permission to",
+      "why": "On newer Android versions the advertising ID is blank without this permission, so ads earn less and the Play Console form will not match the app.",
+      "fix": "Ask your developer to add the advertising ID permission (not for children's apps) and declare it in the Advertising ID form in Play Console, or to stop using the ID."
+    },
+    "DS-001": {
+      "title": "The app sent personal data that your Data Safety form does not mention",
+      "why": "Google compares what apps really send with the Data Safety form. A mismatch can get the app rejected or removed.",
+      "fix": "Either add this kind of data to the Data Safety form in Play Console (collected, and shared if it goes to another company), or ask your developer to stop sending it."
+    },
+    "DS-002": {
+      "title": "The app can collect data that your Data Safety form does not mention",
+      "why": "A permission or a built-in library makes this data available to the app. If it is collected, it must be in the Data Safety form.",
+      "fix": "For each item, check whether the app really collects it. If yes, add it to the Data Safety form in Play Console. If no, ask your developer to remove the permission or switch that feature off."
+    },
+    "DS-003": {
+      "title": "The privacy policy is missing or not usable",
+      "why": "Every app on Google Play needs a privacy policy that anyone can open as a web page.",
+      "fix": "Publish the privacy policy as a normal public web page (not a PDF, and reachable from every country), enter its link in Play Console and here, and link to it inside the app."
+    },
+    "DS-004": {
+      "title": "The app sends data to another company without declaring it as shared",
+      "why": "In the Data Safety form, data that goes to another company counts as 'shared' unless that company only works on your behalf.",
+      "fix": "Mark this kind of data as 'shared' in the Data Safety form, unless the company receiving it is purely your service provider."
+    },
+    "DS-005": {
+      "title": "The app sent user data without encryption",
+      "why": "If your Data Safety form says data is encrypted in transit, this contradicts it.",
+      "fix": "Ask your developer to move this connection to HTTPS, or remove the 'encrypted in transit' claim from the Data Safety form."
+    },
+    "NET-001": {
+      "title": "Some of the app's traffic could not be inspected",
+      "why": "These connections are locked against inspection, so the tool cannot see what data they carry.",
+      "fix": "Read what those libraries say they collect and compare it with your Data Safety form, or ask your developer for a test build that allows inspection."
+    },
+    "FAM-001": {
+      "title": "Ads were requested without telling the ad provider the user is a child",
+      "why": "In apps for children, every ad request must be marked as child-directed so children get suitable ads and are not tracked.",
+      "fix": "Ask your developer to switch on the child-directed setting in every ad library before it starts."
+    },
+    "FAM-002": {
+      "title": "The advertising ID was sent in an ad request from a children's app",
+      "why": "The advertising ID must not be sent for children, because it is used to track people.",
+      "fix": "Ask your developer to remove the advertising ID permission and switch on child-directed mode in every ad library."
+    },
+    "FAM-003": {
+      "title": "A children's app asks for location",
+      "why": "Apps made only for children are not allowed to request the device's location.",
+      "fix": "Ask your developer to remove all location permissions. If a library added them, they can be stripped out in the build."
+    },
+    "FAM-004": {
+      "title": "An ad shown to children could not be closed after 5 seconds",
+      "why": "In apps for children, any ad that interrupts the app must be closable after 5 seconds, including rewarded ads.",
+      "fix": "Set your ad provider to child-directed ads only, and test the ads it actually shows."
+    },
+    "ADS-001": {
+      "title": "The app may show ads meant for an older audience than the app's rating",
+      "why": "Ads must be suitable for the app's content rating. A higher ad rating limit lets unsuitable ads through.",
+      "fix": "Ask your developer to set the maximum ad content rating to match the app's rating (G for Everyone, PG for Everyone 10+, T for Teen)."
+    },
+    "ADS-002": {
+      "title": "Ads for children were requested without an age-rating limit",
+      "why": "Without a limit, the ad provider may send ads that are not suitable for children.",
+      "fix": "Ask your developer to set the maximum ad content rating to G for children."
+    },
+    "BAE-001": {
+      "title": "A full-screen ad appeared before the app itself",
+      "why": "Google forbids full-screen ads that appear while the app is still starting, before the user can do anything.",
+      "fix": "Do not show a full-screen ad while the app loads. Use the 'app open' ad format with a loading screen, or show the first ad later at a natural pause."
+    },
+    "BAE-002": {
+      "title": "Full-screen ads appear very often",
+      "why": "Google expects full-screen ads only at natural pauses. Too many of them is treated as a disruptive ad experience.",
+      "fix": "Limit how often full-screen ads appear, by time and by number of actions. Google gives no exact number; the limit used here is this tool's own."
+    },
+    "BAE-003": {
+      "title": "A full-screen ad appears after almost every tap",
+      "why": "Google names 'an ad after each click or swipe' as a sign of an app made only to show ads, and removes such apps.",
+      "fix": "Show full-screen ads far less often and never after every tap. Google gives no exact number; the limit used here is this tool's own."
+    },
+    "BAE-004": {
+      "title": "A full-screen ad had no close button after 15 seconds",
+      "why": "Google requires that full-screen ads can be closed after 15 seconds, unless the user chose to watch them for a reward.",
+      "fix": "Check the settings of your ad provider so full-screen ads can be closed within 15 seconds, and check any ad layout you designed yourself."
+    },
+    "BAE-005": {
+      "title": "Tapping the ad's close button opened Google Play",
+      "why": "A close button that opens a store page instead of closing the ad is treated as a deceptive ad.",
+      "fix": "Report this ad to your ad provider and block it. If you designed the ad layout, make sure nothing overlaps the close button."
+    },
+    "BAE-006": {
+      "title": "An ad appeared when leaving the app",
+      "why": "Google forbids ads that appear when the user presses Back or Home to leave.",
+      "fix": "Remove any ad that is triggered by leaving the app."
+    },
+    "BAE-007": {
+      "title": "Tapping the close button did not close the ad",
+      "why": "A close button that does not work is treated as a deceptive ad.",
+      "fix": "Try the ad again by hand. If the close button really does nothing, report the ad to your ad provider and block it."
+    },
+    "BAE-008": {
+      "title": "The ad's close button is visible but may be hard to use",
+      "why": "The AI saw a close button in the picture that the phone does not report as a button, so it may be too small or not a real button.",
+      "fix": "Check by hand that the close button is easy to see and works within 15 seconds."
+    },
+    "PAY-001": {
+      "title": "The app includes a payment system other than Google Play's",
+      "why": "Digital items, subscriptions and in-app currency must be sold through Google Play's own billing.",
+      "fix": "Use this payment system only for physical goods and real-world services, or under a billing programme Google has approved for you."
+    },
+    "PAY-002": {
+      "title": "The app uses an outdated version of Google Play's payment library",
+      "why": "Google Play rejects uploads that use a payment library older than its current minimum.",
+      "fix": "Ask your developer to update the Google Play Billing library to the current version."
+    },
+    "RUN-001": {
+      "title": "The app did not open properly",
+      "why": "Google's reviewers reject apps that crash, show a blank screen or never finish loading.",
+      "fix": "Open the app on a freshly started phone and check that it gets to a usable screen."
+    },
+    "LIST-001": {
+      "title": "Store listing text is too long",
+      "why": "Google Play has a fixed length limit for the app name and descriptions.",
+      "fix": "Shorten the text to the limit."
+    },
+    "LIST-002": {
+      "title": "Store listing text is missing",
+      "why": "Google Play needs an app name, a short description and a full description.",
+      "fix": "Fill in all three."
+    },
+    "LIST-003": {
+      "title": "The app name or developer name sounds like an advert",
+      "why": "Google forbids words about ranking, price or promotions in the app name and developer name.",
+      "fix": "Remove wording such as '#1', 'no ads', 'sale' or 'download now' from the name. You may say these things in the description."
+    },
+    "LIST-004": {
+      "title": "The app name or developer name contains emoji or repeated symbols",
+      "why": "Google allows plain text only in the app name and developer name.",
+      "fix": "Remove emoji, emoticons and repeated special characters from the name."
+    },
+    "LIST-005": {
+      "title": "The app name or developer name is in capital letters",
+      "why": "Google forbids all-capitals names unless the capitals are the brand's real name.",
+      "fix": "Use normal capital letters, unless the capitals are your registered brand name."
+    },
+    "LIST-006": {
+      "title": "The description reads like a list of search words",
+      "why": "Google treats repeated or listed keywords as an attempt to manipulate search results.",
+      "fix": "Rewrite the description as normal sentences and remove word lists and repeated terms."
+    },
+    "LIST-007": {
+      "title": "The description quotes reviews or compares the app with others",
+      "why": "Google forbids user testimonials and comparisons with other apps in the listing.",
+      "fix": "Remove quoted reviews, star ratings and comparisons with other apps or brands."
+    },
+    "LIST-008": {
+      "title": "The listing says the app has no ads, but it does",
+      "why": "The 'Contains ads' label in Google Play must match what the app really does.",
+      "fix": "In Play Console, under App content, set Ads to 'Yes, my app contains ads'. Or remove the ad library from the app."
+    },
+    "LIST-009": {
+      "title": "The in-app purchases label does not match the app",
+      "why": "The 'In-app purchases' label in Google Play must match what the app really does.",
+      "fix": "Set up your in-app products in Play Console so the listing shows the label, or ask your developer to remove the payment library if it is not used."
+    },
+    "LIST-010": {
+      "title": "Too few screenshots in the store listing",
+      "why": "Google Play needs at least two screenshots that show the real app.",
+      "fix": "Add at least two real screenshots of the app."
+    },
+    "LIST-011": {
+      "title": "The app name or developer name uses a promotional word",
+      "why": "Google does not allow words such as 'best', 'top', 'free' or 'new' in the name, unless they are part of your brand.",
+      "fix": "Remove the word, or be ready to show Google that it is part of your brand name."
+    },
+    "LIST-012": {
+      "title": "The short description uses wording Google advises against",
+      "why": "Promotional words, emoji and capitals for emphasis in the short description can get the listing rejected.",
+      "fix": "Remove words such as 'best', '#1', 'free' and 'download now', emoji and repeated punctuation. Say what the app does."
+    },
+    "AI-001": {
+      "title": "An ad may look like part of the app or like a system message",
+      "why": "Ads must be clearly recognisable as ads. Disguised ads are forbidden.",
+      "fix": "Look at the screenshot. If it is an ad, make sure it is labelled as one and does not copy your app's buttons, a system pop-up or a notification."
+    },
+    "AI-002": {
+      "title": "An ad's close button may be hard to see or misleading",
+      "why": "Users must be able to close an ad with a button they can clearly see.",
+      "fix": "Check the ad by hand. If the close button is hidden or misleading, report the ad to your ad provider."
+    },
+    "AI-003": {
+      "title": "An ad may not suit the app's audience",
+      "why": "Ads must match the app's content rating and audience.",
+      "fix": "Ask your developer to set the maximum ad content rating in every ad library, and block that kind of advertiser in your ad provider's dashboard."
+    },
+    "AI-004": {
+      "title": "A screen may show content Google restricts",
+      "why": "Google limits content such as violence, sexual material and hate speech, depending on the app's rating.",
+      "fix": "Look at the screenshot and compare it with Google's Inappropriate Content policy and your content rating."
+    },
+    "AI-005": {
+      "title": "A screen may mislead users",
+      "why": "Fake warnings, fake prizes and promises the app cannot keep are forbidden.",
+      "fix": "Remove fake system messages, fake rewards and claims the app cannot deliver."
+    },
+    "AI-006": {
+      "title": "A screen may use another company's name, logo or characters",
+      "why": "Using someone else's brand without permission can get the app removed.",
+      "fix": "Confirm you have the right to use it, or replace it."
+    },
+    "AI-007": {
+      "title": "A purchase screen may be unclear about the price or terms",
+      "why": "Google requires the price, how often it is charged and how to cancel to be clear before the user buys.",
+      "fix": "Show the full price, the billing period and how to cancel, next to the purchase button."
+    },
+    "AI-008": {
+      "title": "Store listing text may be misleading",
+      "why": "The listing must describe the app accurately.",
+      "fix": "Rewrite the flagged text so it is accurate and specific."
+    },
+    "AI-009": {
+      "title": "The store listing may suggest a link to another brand",
+      "why": "Suggesting a connection to another company or organisation without permission counts as impersonation.",
+      "fix": "Remove the reference, or get written permission."
+    },
+    "AI-010": {
+      "title": "A screen may be unsuitable for children",
+      "why": "Everything a child can reach in an app for children must be suitable for them.",
+      "fix": "Remove the content, or put it behind a gate that only a parent can pass."
+    },
+    "TECH-008": {
+      "title": "The app only includes code for older 32-bit phones",
+      "why": "Google Play requires a 64-bit version of every built-in code library.",
+      "fix": "Ask your developer to include the 64-bit versions in the build."
+    }
+  }
+}

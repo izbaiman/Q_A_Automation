@@ -37,8 +37,10 @@ what the report flags.
    - **opens every screen directly**, with memory and CPU measured for each
    - crash, ANR and freeze detection from the phone's crash log, with a screenshot of the screen before the problem
 4. While it runs, the dashboard shows results as they arrive and a **live view of the phone screen** (about once a second).
-5. The server then runs the **policy audit** (exported screens, debuggable, cleartext traffic and more) and the
-   **compatibility forecast**, and builds the **report**, which can be printed or saved as PDF.
+5. Alongside the phone test the server runs the **Google Play policy pre-check** (see
+   [Google Play policy check](#google-play-policy-check)) on the APK as uploaded, and a short **security audit**
+   (exported screens, cleartext traffic, backup flag and more).
+6. Last come the **compatibility forecast** and the **report**, which can be printed or saved as PDF.
 
 > The compatibility forecast is an estimate from phone specifications. Nothing is run on those phones.
 > Only the device tests are real.
@@ -51,6 +53,8 @@ what the report flags.
 |---|---|
 | `app.py` | Flask + Socket.IO server: dashboard, sign-in, trial limits, upload checks, APK patching, agent API, reports |
 | `server_phones.py` | Virtual phones on the server for the dashboard: start/stop, screen, taps and typing, built-in agent |
+| `play_policy.py` | Runs the Google Play policy pre-check on each upload and turns its findings into results |
+| `policy_assistant/` | The Google Play policy assistant (playaudit) that check uses; it also works on its own, see its README |
 | `config.py` | All settings (environment variables / `qa_config.json`) and tool auto-detection |
 | `qa_agent.py` | The QA Agent testers run on their own PC (standard library only) |
 | `build_agent.bat` | Builds `agent_dist\qa_agent.exe` so testers need no Python |
@@ -111,6 +115,8 @@ Set them as environment variables, or put them in a `qa_config.json` next to `ap
 | `HRANGO_LOGIN_URL` | Hrango login API | Where sign-in is checked |
 | `QA_VIRTUAL_PHONES` | `1` | How many virtual phones the server may run at once (`0` turns the feature off) |
 | `QA_VIRTUAL_IDLE_MINUTES` | `30` | Stop a virtual phone nobody has used or watched for this long |
+| `QA_POLICY_ASSISTANT` | `policy_assistant/` | Folder of the Google Play policy assistant; `off` turns the check off |
+| `QA_POLICY_CONFIG` | — | App config for that check (privacy policy URL, audience, what the app does) |
 
 ### Hosting
 
@@ -141,6 +147,32 @@ Otherwise an admin clicks **Set up virtual phones on this server** in the panel,
 [Google's Android SDK License](https://developer.android.com/studio/terms). Each running phone needs about 3 GB of
 RAM. The server must have virtualization turned on (BIOS: Intel VT-x / AMD-V; Windows: *Windows Hypervisor
 Platform*). The first start takes 2–3 minutes. Files are kept in `virtual_phone/`, which git ignores.
+
+---
+
+## Google Play policy check
+
+Every uploaded APK is also checked against Google Play's Developer Program Policies by the policy assistant in
+`policy_assistant/`, in its static mode: the build only, no emulator and no AI, so it takes seconds and needs no
+extra install. It checks the file exactly as uploaded, before the server re-signs a copy for the phone test.
+
+- The dashboard shows a **Google Play verdict** row (PASS / WARN / BLOCK) and one row per finding under the
+  **Policy** filter. **Details** shows the rule, the evidence and the fix for the developer.
+- The report has a **Google Play policy pre-check** section: the verdict, then each finding with why it matters,
+  what to do, and a "For your developer" part.
+- Google Play blockers do not turn a clean device test into FAIL. They are named in the overall verdict.
+
+What it finds from the build: a target API that is too low, debuggable builds, sensitive permissions (often added by
+SDKs), ad and payment SDKs, dynamic code loading, 32-bit-only and not 16 KB-aligned native libraries, and more.
+What it cannot see from the build alone: your store listing, your Data Safety form, and how ads behave on a phone.
+Those policies are listed as needing your answers. Use the policy assistant on its own for them (its checklist, listing
+check, emulator crawl and watch mode); its README explains how.
+
+Without an app config the check does not know your privacy policy URL, so it always reports **DS-003 Privacy policy
+URL missing**. To fix that and say who the app is for, copy `policy_assistant/examples/sample_app_config.json`, fill it
+in and set `QA_POLICY_CONFIG` to its path. Use one config per app: the same config is used for every upload.
+
+To use your own copy of the assistant instead of the one in this project, set `QA_POLICY_ASSISTANT` to its folder.
 
 ---
 

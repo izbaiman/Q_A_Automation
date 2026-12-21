@@ -1,0 +1,10 @@
+{
+  "_comment": "Mirror of Play Console > Store listing and App content. Screenshot paths are relative to this file.",
+  "title": "Example Kids Game",
+  "developer_name": "Example Studio",
+  "short_description": "Match colourful animals and learn their names.",
+  "full_description": "Example Kids Game is a matching game for young children. Players pair animal cards, hear each animal's name and unlock new habitats as they progress.\n\nFeatures:\n- 40 animals across five habitats\n- No reading required\n- Works offline",
+  "contains_ads": true,
+  "in_app_purchases": false,
+  "screenshots": []
+}

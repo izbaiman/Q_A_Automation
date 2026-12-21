@@ -20,6 +20,7 @@ except ImportError:
 import requests
 from intent_utils import detect_intent_extras
 import config
+import play_policy
 import server_phones
 
 os.environ["PYTHONUTF8"] = "1"
@@ -742,6 +743,30 @@ threading.Thread(target=job_watchdog, daemon=True).start()
 
 
 # ============================================================
+# GOOGLE PLAY POLICY PRE-CHECK (policy_assistant/, see play_policy.py)
+# ============================================================
+
+def play_policy_check(run_id, apk_path):
+    """Checks the APK as uploaded against Google Play's policies; findings become POLICY rows."""
+    if str(config.POLICY_ASSISTANT).lower() == "off":
+        return
+    emit_console("Checking Google Play policies...")
+    try:
+        report, why = play_policy.run(run_id, apk_path)
+    except Exception as e:
+        report, why = None, str(e)
+    if report is None:
+        emit_console(f"Google Play policy check skipped: {why}")
+        receive_event_logic({"run_id":run_id, "type":"POLICY", "device":play_policy.DEVICE,
+                             "activity":"Google Play verdict", "status":"ℹ️ INFO", "note":f"Not checked: {why}"})
+        return
+    for ev in play_policy.events(run_id, report):
+        receive_event_logic(ev)
+    emit_console(f"Google Play policy check: {report.get('verdict')} "
+                 f"({len(report.get('findings') or [])} finding(s))")
+
+
+# ============================================================
 # BACKGROUND PIPELINE WORKER
 # ============================================================
 
@@ -770,6 +795,8 @@ def background_worker():
                 for report in policy_results:
                     receive_event_logic({"run_id":run_id,"type":"POLICY","device":"POLICY_ENGINE",
                         "activity":report["type"],"status":report["status"],"note":report["note"]})
+                # The upload itself, not the re-signed copy: re-signing changes the zip layout it checks.
+                threading.Thread(target=play_policy_check, args=(run_id, save_path), daemon=True).start()
                 if activities:
                     emit_console("Live profiling runs on the tester's own devices. "
                                  "Static simulation will trigger after benchmarks.")
@@ -1377,7 +1404,7 @@ def build_report(run_id):
         r = dict(e); r["cls"] = _BUCKET_CLASS[_classify_event_status(e.get("status",""))]; return r
     live     = [row(e) for e in events if e.get("type") == "LIVE"]
     system   = [row(e) for e in events if e.get("type") == "SYSTEM" and e.get("status") != "DONE"]
-    policy   = [row(e) for e in events if e.get("type") == "POLICY"]
+    policy   = [row(e) for e in events if e.get("type") == "POLICY" and e.get("device") != play_policy.DEVICE]
     preds    = [e for e in events if e.get("type") == "PREDICTION"]
     done     = any(e.get("status") == "DONE" for e in events)
     final    = [e for e in live if not any(k in e.get("status","").upper()
@@ -1404,6 +1431,8 @@ def build_report(run_id):
         if e.get("device") in devices: devices[e["device"]]["problems"] += 1
 
     policy_bad  = [p for p in policy if p["cls"] == "bad"]
+    play = _play_section(run_id)
+    play_blockers = (play or {}).get("counts", {}).get("BLOCK", 0)
     policy_warn = [p for p in policy if p["cls"] == "warn"]
     if hard:
         verdict = ("FAIL", "bad", f"{len(hard)} problem(s) found on a test phone.")
@@ -1414,9 +1443,10 @@ def build_report(run_id):
         verdict = ("NEEDS REVIEW", "warn",
                    f"Normal use was clean, but {len(direct)} screen(s) crashed when opened on their own. "
                    "That can be expected for screens that need data from a previous screen.")
-    elif warnings or policy_bad:
+    elif warnings or policy_bad or play_blockers:
         verdict = ("PASS WITH WARNINGS", "warn",
-                   f"No crashes. {len(warnings)} warning(s), {len(policy_bad)} policy violation(s).")
+                   f"No crashes. {len(warnings)} warning(s), {len(policy_bad)} security issue(s)" +
+                   (f", {play_blockers} Google Play policy blocker(s)." if play_blockers else "."))
     else:
         verdict = ("PASS", "good", "No crashes, freezes or warnings on the tested device(s).")
 
@@ -1435,10 +1465,27 @@ def build_report(run_id):
     return {"run_id":run_id, "meta":dict(meta) if meta else {}, "done":done, "verdict":verdict,
             "devices":list(devices.values()), "hard":hard, "direct":direct, "warnings":warnings,
             "screens":screens, "lifecycle":lifecycle, "scan":scan, "install":install, "system":system,
-            "policy":policy, "policy_bad":policy_bad, "policy_warn":policy_warn,
+            "policy":policy, "policy_bad":policy_bad, "policy_warn":policy_warn, "play":play,
             "compat":compat, "compat_total":len(preds), "bench":bench,
             "compat_scope":next((e.get("note","") for e in events
                                  if e.get("activity") == "SIMULATION SCOPE"), "")}
+
+def _play_section(run_id):
+    """The Google Play policy check, shaped for report.html (None when it did not run)."""
+    rep = play_policy.load(run_id)
+    if not rep:
+        return None
+    order = {"BLOCK": 0, "WARN": 1, "REVIEW": 2, "INFO": 3}
+    cls = {"BLOCK": "bad", "WARN": "warn"}
+    findings = sorted(rep.get("findings") or [], key=lambda f: order.get(f.get("severity"), 9))
+    for f in findings:
+        f["cls"] = cls.get(f.get("severity"), "info")
+    cov = rep.get("coverage") or {}
+    verdict = rep.get("verdict", "?")
+    return {"verdict":verdict, "cls":{"BLOCK":"bad", "WARN":"warn", "PASS":"good"}.get(verdict, "info"),
+            "counts":rep.get("counts") or {}, "findings":findings, "summary":play_policy.summary_line(rep),
+            "policies":cov.get("policies"), "cov":cov.get("counts") or {},
+            "verified":cov.get("last_verified") or "", "rulebook":rep.get("rulebook_version") or ""}
 
 @app.route("/report/<run_id>")
 @require_auth

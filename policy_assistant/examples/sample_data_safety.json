@@ -1,0 +1,14 @@
+{
+  "_comment": "Mirror of what you declared in Play Console > App content > Data safety. Keys are data-type ids used by the auditor. collected/shared follow Google's definitions; omit a type (or set collected=false) if you did not declare it.",
+  "encrypted_in_transit": true,
+  "data_types": {
+    "device_or_other_ids": {"collected": true, "shared": true, "purposes": ["advertising", "analytics"]},
+    "app_interactions": {"collected": true, "shared": false, "purposes": ["analytics"]},
+    "crash_logs": {"collected": true, "shared": false, "purposes": ["app_functionality"]},
+    "diagnostics": {"collected": true, "shared": false, "purposes": ["app_functionality"]},
+    "approximate_location": {"collected": false, "shared": false},
+    "precise_location": {"collected": false, "shared": false},
+    "email_address": {"collected": false, "shared": false},
+    "phone_number": {"collected": false, "shared": false}
+  }
+}

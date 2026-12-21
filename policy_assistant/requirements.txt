@@ -1,0 +1,16 @@
+# Core (static mode + reports + tests)
+rich>=13.0
+pytest>=8.0
+
+# Dynamic mode (emulator crawl + traffic capture)
+uiautomator2>=3.0
+mitmproxy>=10.0
+
+# Optional: shrinks screenshots before the AI review (recommended with local models)
+# pillow>=10.0
+
+# Optional: AI review through the Claude API (paid; used only with --ai claude)
+# anthropic
+
+# Optional: extra manifest-parsing fallback (the built-in AXML parser is used first)
+# androguard>=4.1
