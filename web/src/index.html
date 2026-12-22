@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA Automation Suite: check an APK</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="logo"><i></i>QA Automation Suite</span>
+    <span class="spacer"></span>
+    <button class="b b-ghost" id="exportBtn">Save backup</button>
+    <button class="b b-ghost" id="importBtn">Load backup</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </header>
+  <main class="page">
+    <aside class="side">
+      <form class="card" id="newCheck">
+        <h2>New check</h2>
+        <label class="drop" id="drop">
+          <input type="file" id="apk" accept=".apk,application/vnd.android.package-archive">
+          <b id="fileName">Choose an APK or drop it here</b>
+          <span id="fileHint">It stays on your computer. Nothing is uploaded.</span>
+        </label>
+        <label class="field">Privacy policy URL
+          <input type="url" id="privacyUrl" placeholder="https://…" maxlength="500">
+          <small>Remembered for each app. Leave empty to use the last one.</small>
+        </label>
+        <label class="tick"><input type="checkbox" id="wantForecast" checked> Also forecast about 8,000 phone models</label>
+        <button class="b b-primary" id="go" disabled>Check this APK</button>
+        <p class="status" id="status" role="status"></p>
+      </form>
+      <section class="card">
+        <div class="row"><h2>History</h2><span class="spacer"></span><button class="link" id="clearBtn" hidden>Delete all</button></div>
+        <input type="search" id="historySearch" placeholder="Find an app" aria-label="Find an app in the history" hidden>
+        <ul id="history"></ul>
+        <p class="muted small">Kept in this browser only. Clearing the browser's site data deletes it, so save a backup of anything important.</p>
+      </section>
+    </aside>
+    <section id="run" class="run"></section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

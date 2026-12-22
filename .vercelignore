@@ -1,0 +1,10 @@
+# Only the web edition goes to Vercel: web/, vercel.json and the engine files web/build.mjs copies.
+/*
+!/web
+!/vercel.json
+!/play_policy.py
+!/static_worker.py
+!/mobile.csv
+!/policy_assistant
+/web/dist
+__pycache__
