@@ -88,6 +88,7 @@ behave differently, which the forecast cannot know.
 | `mobile.csv` | Phone model specifications used by the forecast |
 | `templates/index.html` | Dashboard |
 | `templates/report.html` | Test report |
+| `web/`, `vercel.json` | The web edition for Vercel: policy check, phone forecast and history in the browser |
 | `sample_reports/` | Example reports (images inlined) |
 | `old/` | Earlier versions, kept for reference |
 
@@ -146,7 +147,38 @@ Set them as environment variables, or put them in a `qa_config.json` next to `ap
 The server needs a machine that **stays running**. It keeps WebSocket connections and the job queue in
 memory, stores files on disk, accepts large uploads and runs Java tools. A PC or server in the office, a VPS,
 or a container host with a persistent disk (Render, Railway, Fly.io) all work.
-**Serverless platforms such as Vercel do not.**
+**Serverless platforms such as Vercel do not.** For Vercel there is a smaller edition, described next.
+
+### Web edition on Vercel
+
+`web/` is a separate page that needs no server. It runs the project's own Python in the browser (with
+[Pyodide](https://pyodide.org)), so the APK is never uploaded, and it keeps its data in that browser (IndexedDB).
+
+| | QA server (`app.py`) | Web edition (`web/`) |
+|---|---|---|
+| Google Play policy and security check | Yes | Yes, same engine and rules |
+| Compatibility forecast | Yes, scaled from the tested phone | Yes, from specifications only |
+| Tests on real and virtual phones, live screen, crash reports | Yes | No |
+| Policy checklist and store listing check | Command line | Yes, on the page |
+| Comparison with the build checked before | No | Yes |
+| Sign-in, daily limits, admin panel | Yes | No. Anyone with the link can use it, and each browser sees only its own checks |
+
+**Deploy:** import the GitHub repository in Vercel and keep the settings it reads from `vercel.json` (root directory:
+the repository root). Every push then deploys again. `.vercelignore` keeps everything but the web edition out.
+
+**Try it on this computer** (Node 18+):
+
+```powershell
+node web/build.mjs
+node web/serve.mjs
+```
+
+`web/build.mjs` copies `play_policy.py`, `static_worker.py`, `policy_assistant/` and the needed columns of `mobile.csv`
+unchanged, so a rule edited there changes in both editions. A new file imported by the engine must be added to its list.
+
+**The saved data** belongs to one browser on one computer. Clearing site data deletes it, and it is not shared between
+people. **Save backup** and **Load backup** move it to another browser. The first check downloads about 16 MB from
+`cdn.jsdelivr.net`; the browser caches it.
 
 ---
 
